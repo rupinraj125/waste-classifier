@@ -12,7 +12,7 @@ Mode 2 — type="chat"
   Conversational follow-up in pure native language.
 """
 from http.server import BaseHTTPRequestHandler
-import json, os, urllib.request, urllib.error
+import json, os, re, urllib.request, urllib.error
 
 GROQ_KEY   = os.environ.get("GROQ_API_KEY",   "").strip()
 GROQ_MODEL = os.environ.get("GROQ_MODEL",     "qwen/qwen3.8-27b")
@@ -132,7 +132,9 @@ def _sys_analyze(label, category, bin_type, conf, lang_code, is_waste):
         "- Write short, natural sentences with commas for breathing pauses\n"
         "- Be emotionally appropriate: warm/reassuring for hazardous items, "
         "matter-of-fact for simple ones, slightly serious for batteries/electronics\n"
-        "- No bullet points, no markdown, no bold text — only plain spoken sentences\n\n"
+        "- No bullet points, no markdown, no bold text — only plain spoken sentences\n"
+        "- No emojis, symbols, slashes, brackets or abbreviations (write 'for example', not 'e.g.')\n"
+        "- Write numbers and units as words in the target language\n\n"
         f"{step_guidance}\n\n"
         "Reply ONLY as a valid JSON object — no markdown fences:\n"
         '{"image_desc":"One warm natural sentence describing this exact item",'
@@ -140,7 +142,11 @@ def _sys_analyze(label, category, bin_type, conf, lang_code, is_waste):
         '"waste_verdict":"One sentence: exactly which bin and the most important reason",'
         '"steps":["step one","step two"],'
         '"hazard_note":"One specific urgent warning if hazardous — JSON null if safe",'
-        '"quick_tip":"One memorable line under 12 words they will actually use"}\n\n'
+        '"quick_tip":"One memorable line under 12 words they will actually use",'
+        '"speech":"The full spoken script: image_desc, then every step joined with natural '
+        'spoken transitions (like first, then, finally — in the target language, never the English words), '
+        'then the hazard note if any. Must flow as one natural paragraph a native speaker would say aloud. '
+        'Do NOT say Step 1, Step 2."}\n\n'
         f"ALL output must be in {lang_name}. "
         "Steps must fix the most common mistake people make with this exact item."
     )
@@ -180,13 +186,14 @@ def _groq(sys_text, messages, max_tokens=900, temp=0.4, json_mode=False):
     return out["choices"][0]["message"]["content"].strip()
 
 
-def _gemini(sys_text, messages, max_tokens=900, temp=0.4):
+def _gemini(sys_text, messages, max_tokens=900, temp=0.4, json_mode=False):
     def _r(r): return "model" if r == "assistant" else r
     contents = [{"role": _r(m["role"]), "parts": [{"text": m["content"]}]} for m in messages]
     body = {
         "system_instruction": {"parts": [{"text": sys_text}]},
         "contents":           contents,
-        "generationConfig":   {"maxOutputTokens": max_tokens, "temperature": temp},
+        "generationConfig":   {"maxOutputTokens": max_tokens, "temperature": temp,
+                               **({"responseMimeType": "application/json"} if json_mode else {})},
     }
     url = (f"https://generativelanguage.googleapis.com/v1beta/models/"
            f"{GEMINI_MODEL}:generateContent?key={GEMINI_KEY}")
@@ -206,20 +213,34 @@ def _llm(sys_text, messages, max_tokens=900, temp=0.4, json_mode=False):
             pass
     if GEMINI_KEY:
         try:
-            return _gemini(sys_text, messages, max_tokens, temp), "gemini"
+            return _gemini(sys_text, messages, max_tokens, temp, json_mode), "gemini"
         except Exception:
             pass
     raise RuntimeError("No LLM available.")
 
 
+def _norm_steps(steps):
+    """Models occasionally return steps as one string or as objects — always give a list of strings."""
+    if isinstance(steps, str):
+        steps = [p for p in re.split(r"\n+|(?:^|\s)\d+[.)]\s+", steps, flags=re.M) if p.strip()]
+    if not isinstance(steps, list):
+        return []
+    out = []
+    for s in steps:
+        if isinstance(s, dict):
+            s = s.get("text") or s.get("step") or next((v for v in s.values() if isinstance(v, str)), "")
+        s = re.sub(r"^\s*\d+[.)]\s+", "", str(s)).strip() if s is not None else ""
+        if s:
+            out.append(s)
+    return out
+
+
 def do_analyze(label, category, bin_type, conf, lang, is_waste):
     sys_text  = _sys_analyze(label, category, bin_type, conf, lang, is_waste)
     msgs      = [{"role": "user", "content": f"Analyze '{label}' now."}]
-    raw, prov = _llm(sys_text, msgs, max_tokens=900, temp=0.4, json_mode=True)
+    raw, prov = _llm(sys_text, msgs, max_tokens=1400, temp=0.4, json_mode=True)
     parsed    = json.loads(raw)
-    steps = parsed.get("steps")
-    if not isinstance(steps, list): steps = []
-    parsed["steps"]    = steps[:4]
+    parsed["steps"]    = _norm_steps(parsed.get("steps"))[:4]
     parsed["type"]     = "analyze"
     parsed["provider"] = prov
     return parsed

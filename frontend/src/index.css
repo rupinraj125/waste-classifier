@@ -20,6 +20,10 @@
   --acs: var(--res);
   --acl: #7aadff;
 
+  --brand-a: #4f8ef7;
+  --brand-b: #16c47f;
+  --brand: linear-gradient(135deg, var(--brand-a), var(--brand-b));
+
   --fh: 'Syne', system-ui, sans-serif;
   --fb: 'Inter', system-ui, sans-serif;
 
@@ -53,6 +57,16 @@ body {
   padding-bottom: env(safe-area-inset-bottom);
 }
 
+/* Ambient brand glow behind everything */
+body::before {
+  content: '';
+  position: fixed; inset: -20vh -20vw auto; height: 90vh; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(40% 50% at 20% 20%, rgba(79,142,247,.16), transparent 70%),
+    radial-gradient(35% 45% at 85% 10%, rgba(22,196,127,.11), transparent 70%);
+  filter: blur(20px);
+}
+
 button { cursor: pointer; border: none; background: none; color: inherit; font: inherit; }
 input, select, textarea { font: inherit; }
 img { display: block; }
@@ -75,3 +89,81 @@ select { appearance: none; -webkit-appearance: none; }
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }
 }
+
+/* ── Layout ──────────────────────────────────────────────────── */
+.app {
+  max-width: 480px; margin: 0 auto; min-height: 100svh;
+  display: flex; flex-direction: column;
+  padding-bottom: calc(96px + env(safe-area-inset-bottom));
+}
+.app-main { display: flex; flex-direction: column; gap: 12px; }
+.col-capture, .col-results { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.col-results { padding: 0 16px; }
+.desktop-only { display: none !important; }
+
+/* Mobile: action bar pinned to the thumb zone */
+.action-bar {
+  position: fixed; left: 50%; bottom: 0; transform: translateX(-50%);
+  width: 100%; max-width: 480px; z-index: 100;
+  padding: 12px 16px calc(env(safe-area-inset-bottom) + 12px);
+  background: linear-gradient(to top, var(--bg) 62%, rgba(9,9,15,0));
+  display: flex; gap: 10px;
+}
+
+@media (min-width: 960px) {
+  .app { max-width: 1160px; padding: 0 28px 40px; }
+  .app-main {
+    display: grid; grid-template-columns: minmax(0, 460px) minmax(0, 1fr);
+    gap: 32px; align-items: start; margin-top: 8px;
+  }
+  .col-capture { position: sticky; top: 84px; }
+  .col-results { padding: 0; }
+  .action-bar {
+    position: static; transform: none; max-width: none;
+    padding: 0 16px; background: none;
+  }
+  .desktop-only { display: initial !important; }
+  .mobile-only { display: none !important; }
+}
+
+/* ── Buttons ─────────────────────────────────────────────────── */
+.btn {
+  min-height: 52px; padding: 0 18px; border-radius: 16px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  font-size: 15px; font-weight: 600; white-space: nowrap;
+  transition: transform .12s ease, box-shadow .2s ease, background .2s ease, opacity .2s;
+}
+.btn:active { transform: scale(.97); }
+.btn:focus-visible { outline: 2px solid var(--acl); outline-offset: 2px; }
+.btn[disabled] { cursor: default; opacity: .75; }
+.btn-primary {
+  flex: 1; color: #fff;
+  background: var(--ac);                      /* fallback: no color-mix() */
+  background: linear-gradient(135deg, var(--ac), color-mix(in srgb, var(--ac) 70%, #16c47f));
+  box-shadow: 0 6px 24px var(--acg), inset 0 1px 0 rgba(255,255,255,.18);
+}
+.btn-primary:hover:not([disabled]) { box-shadow: 0 8px 30px var(--acg), inset 0 1px 0 rgba(255,255,255,.22); }
+.btn-ghost {
+  background: rgba(20,22,31,.85); color: var(--tx);
+  border: 1.5px solid var(--ln2); backdrop-filter: blur(10px);
+}
+.btn-ghost:hover { background: var(--s3); }
+.btn-icon { flex: 0 0 52px; padding: 0; }
+
+.card {
+  background: linear-gradient(180deg, rgba(20,22,31,.92), rgba(15,16,24,.92));
+  border: 1px solid var(--ln); border-radius: 20px;
+}
+.eyebrow {
+  font-size: 10.5px; font-weight: 700; letter-spacing: .08em;
+  text-transform: uppercase; color: var(--tx3);
+}
+@media (hover: hover) {
+  .lift { transition: transform .18s ease, border-color .18s ease; }
+  .lift:hover { transform: translateY(-2px); border-color: var(--ln2); }
+}
+
+.drop-zone { aspect-ratio: 1 / 1; }
+.drop-zone:focus-visible { outline: 2px solid var(--acl); outline-offset: 3px; }
+@media (min-width: 960px) { .drop-zone { aspect-ratio: 4 / 5; } }
+@media (max-height: 700px) and (max-width: 959px) { .drop-zone { aspect-ratio: 5 / 4; } }

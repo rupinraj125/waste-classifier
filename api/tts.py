@@ -1,6 +1,10 @@
 """
 POST /api/tts
-body: { "text", "language_code", "speaker", "full", "pace" }
+body: { "text", "language_code", "speaker", "full", "speed" }
+
+  speed  — user multiplier (0.8 slow / 1.0 normal / 1.2 fast) applied ON TOP of
+           the per-language pace below, so each language keeps its natural rhythm.
+  pace   — legacy absolute pace; only used when "speed" is absent.
 
 Uses Sarvam bulbul:v3 (universal multi-language voices).
 Auto-fallback: tries SARVAM_API_KEY_FALLBACK if primary key fails with 402/403.
@@ -93,6 +97,10 @@ class handler(BaseHTTPRequestHandler):
             raw_text = (d.get("text") or "").strip()
             if not raw_text:
                 return self._send(400, {"error": "No text provided."})
+            # The client splits long scripts into sentence chunks, so a single
+            # request is small; reject anything absurd to protect credits.
+            if len(raw_text) > 3000:
+                return self._send(413, {"error": "Text too long."})
 
             lang     = d.get("language_code", "en-IN")
             defaults = LANG_DEFAULTS.get(lang, LANG_DEFAULTS["en-IN"])
@@ -103,8 +111,13 @@ class handler(BaseHTTPRequestHandler):
                 or defaults["speaker"]
             ).strip()
 
-            pace  = float(d.get("pace")  or defaults["pace"])
-            pitch = float(d.get("pitch") or defaults["pitch"])
+            if d.get("speed") is not None:
+                pace = defaults["pace"] * float(d["speed"])
+            elif d.get("pace") is not None:
+                pace = float(d["pace"])
+            else:
+                pace = defaults["pace"]
+            pitch = float(d["pitch"]) if d.get("pitch") is not None else defaults["pitch"]
             text  = _trim(raw_text, bool(d.get("full")))
 
             # Try primary key first
@@ -120,7 +133,7 @@ class handler(BaseHTTPRequestHandler):
                         audio = synthesize(text, lang, speaker, pace, pitch, KEY_FALLBACK)
                         self._send(200, {"audio": audio, "mime": "audio/mpeg", "fallback": True})
                         return
-                    except:
+                    except Exception:
                         pass  # fallback also failed, raise original error
                 raise  # re-raise original error if no fallback or fallback failed
 

@@ -102,7 +102,7 @@ export default function AnalysisCard({ ana, cls, speaking, onReadAloud, onStop, 
 
         {/* Verdict */}
         <div style={{ padding: '11px 14px 0', display: 'flex', alignItems: 'flex-start', gap: 8, flexWrap: 'wrap' }}>
-          <div style={chipStyle}>{isWaste ? '⚠ Waste' : '✓ Not waste'}</div>
+          <div style={chipStyle}>{isWaste ? `${binInfo.emoji} ${binInfo.label}` : '✓ Not waste'}</div>
           <div style={{ fontSize: 13, color: 'var(--tx2)', lineHeight: 1.5, flex: '1 1 100%' }}>{ana.waste_verdict}</div>
         </div>
 

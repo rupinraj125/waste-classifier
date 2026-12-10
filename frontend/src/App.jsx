@@ -1,7 +1,8 @@
 import React, { useRef, useCallback, useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { BIN_INFO } from './constants.js'
-import { classify as apiClassify, analyze as apiAnalyze, chat as apiChat, tts as apiTTS } from './api.js'
+import { classify as apiClassify, analyze as apiAnalyze, chat as apiChat } from './api.js'
+import { player, buildScript } from './speech.js'
 import { useStore } from './useStore.js'
 
 import Header            from './components/Header.jsx'
@@ -15,15 +16,24 @@ import Footer            from './components/Footer.jsx'
 import ConfidenceWarning from './components/ConfidenceWarning.jsx'
 import ScanHistory       from './components/ScanHistory.jsx'
 import StreakBar         from './components/StreakBar.jsx'
+import Splash            from './components/Splash.jsx'
+import CameraModal       from './components/CameraModal.jsx'
+import HowItWorks        from './components/HowItWorks.jsx'
 
 const haptic = (p) => { try { navigator.vibrate?.(p) } catch {} }
 
 export default function App() {
   const store = useStore()
-  const fileRef = useRef(null)
+  const captureRef = useRef(null)   // native camera (phones)
+  const uploadRef  = useRef(null)   // file picker (all devices)
+  const [cameraOpen, setCameraOpen] = useState(false)
   const [chatLoading, setChatLoading] = useState(false)
   const [earnedNow, setEarnedNow]     = useState(0)
   const [installPrompt, setInstallPrompt] = useState(null)
+  const [showIntro, setShowIntro] = useState(() => {
+    try { return !sessionStorage.getItem('introSeen') } catch { return true }
+  })
+  const langSeq = useRef(0)     // drops stale responses when language is switched quickly
 
   // PWA install prompt capture
   useEffect(() => {
@@ -48,7 +58,9 @@ export default function App() {
 
   // ── Load image ─────────────────────────────────────────────────
   const handleFile = useCallback((file) => {
+    if (!file) return
     haptic(10)
+    setCameraOpen(false)
     const url = URL.createObjectURL(file)
     const im  = new Image()
     im.onload = () => {
@@ -57,34 +69,56 @@ export default function App() {
       cv.width  = Math.round(im.width * s)
       cv.height = Math.round(im.height * s)
       cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height)
+      store.stopSpeaking()
+      store.setClsData(null)
+      store.setAnaData(null)
+      store.setHistory([])
+      store.setError('')
       store.setImg64(cv.toDataURL('image/jpeg', .88))
+      cv.width = cv.height = 0      // release canvas backing store immediately
       URL.revokeObjectURL(url)
       store.setPhase('loaded')
+    }
+    im.onerror = () => {
+      URL.revokeObjectURL(url)
+      store.setError('Could not read that image (HEIC/RAW?) — try a JPG or PNG.')
     }
     im.src = url
   }, [store])
 
-  // ── TTS — accepts explicit langCode to fix mid-session language-switch bug ──
-  const triggerTTS = useCallback(async (text, full = false, langCode = null) => {
-    store.stopRef.current = false
-    store.setSpeaking(true)
-    try {
-      const pace   = store.ttsSpeed?.pace ?? 1.0
-      const lc     = langCode || store.lang.code   // use explicit lang if provided
-      const r = await apiTTS(text, lc, store.voice.id, full, pace)
-      store.bumpUsage('tts', text.length)
-      if (r.disabled || r.error || !r.audio) throw new Error('disabled')
-      if (store.stopRef.current) return
-      store.audRef.current.pause()
-      store.audRef.current.src = `data:${r.mime || 'audio/mpeg'};base64,${r.audio}`
-      await store.audRef.current.play()
-      await new Promise(res => {
-        store.audRef.current.onended = res
-        store.audRef.current.onerror = res
-      })
-    } catch {}
-    finally { store.setSpeaking(false) }
-  }, [store])
+  // ── Camera / upload ────────────────────────────────────────────
+  // Phones → the OS camera app (best quality, no permission prompt).
+  // Laptops/desktops → live webcam modal. No getUserMedia → file picker.
+  const openUpload = useCallback(() => { setCameraOpen(false); uploadRef.current?.click() }, [])
+  const openCamera = useCallback(() => {
+    const touchFirst = window.matchMedia?.('(pointer: coarse)').matches && navigator.maxTouchPoints > 0
+    if (touchFirst) captureRef.current?.click()
+    else if (navigator.mediaDevices?.getUserMedia) setCameraOpen(true)
+    else uploadRef.current?.click()
+  }, [])
+  const busy = store.phase === 'classifying' || store.phase === 'analysing'
+
+  // Paste an image from the clipboard (Ctrl/⌘+V) — screenshots, copied photos
+  useEffect(() => {
+    const onPaste = (e) => {
+      if (busy) return
+      const item = [...(e.clipboardData?.items || [])].find(i => i.kind === 'file' && i.type.startsWith('image/'))
+      if (!item) return              // let normal text paste through (chat box)
+      e.preventDefault()
+      handleFile(item.getAsFile())
+    }
+    window.addEventListener('paste', onPaste)
+    return () => window.removeEventListener('paste', onPaste)
+  }, [busy, handleFile])
+
+  // ── TTS — langCode explicit to avoid stale-closure language on switch ──
+  const triggerTTS = useCallback((text, langCode = null) =>
+    player.speak(text, {
+      lang:  langCode || store.lang.code,
+      voice: store.voice.id,
+      speed: store.ttsSpeed?.pace ?? 1,
+      onRequest: (chars) => store.bumpUsage('tts', chars),
+    }), [store])
 
   // ── Classify + Analyse ─────────────────────────────────────────
   const handleAnalyse = useCallback(async () => {
@@ -122,12 +156,7 @@ export default function App() {
       })
 
       // Auto-speak
-      const steps    = Array.isArray(a.steps) ? a.steps : []
-      const introLine = a.image_desc || `This is a ${c.class}.`
-      const script   = introLine + ' ' + steps.map((s, i) =>
-        `Step ${i + 1}: ${String(s).replace(/^step\s*\d+[:.)\-\s]*/i, '')}`
-      ).join('. ')
-      triggerTTS(script, true)
+      triggerTTS(buildScript(a, c, store.lang.code))
 
     } catch (err) {
       store.setPhase(store.clsData ? 'result' : 'loaded')
@@ -138,10 +167,17 @@ export default function App() {
   }, [store, triggerTTS])
 
   // ── Confidence: user manually confirms an alternative ──────────
-  const handleConfirm = useCallback(async (confirmedLabel, confirmedCategory) => {
+  const handleConfirm = useCallback(async (confirmedLabel, confirmedCategory, confirmedBin) => {
     if (!store.clsData) return
     haptic(10)
-    const updated = { ...store.clsData, class: confirmedLabel, category: confirmedCategory, confidence: 1.0 }
+    const binType = BIN_INFO[confirmedBin] ? confirmedBin : store.clsData.bin?.type
+    const updated = {
+      ...store.clsData,
+      class: confirmedLabel, category: confirmedCategory, confidence: 1.0,
+      bin: { ...store.clsData.bin, type: binType, emoji: BIN_INFO[binType]?.emoji },
+      hazardous:  binType === 'hazardous',
+      recyclable: binType === 'recycle',
+    }
     store.setClsData(updated)
     store.setAnaData(null)
     store.setPhase('analysing')
@@ -151,9 +187,7 @@ export default function App() {
       if (!a.error) {
         store.setAnaData(a)
         store.setPhase('result')
-        const steps = Array.isArray(a.steps) ? a.steps : []
-        const intro = a.image_desc || `This is a ${confirmedLabel}.`
-        triggerTTS(intro + ' ' + steps.map((s, i) => `Step ${i + 1}: ${String(s).replace(/^step\s*\d+[:.)\-\s]*/i, '')}`).join('. '), true)
+        triggerTTS(buildScript(a, updated, store.lang.code))
       }
     } catch {}
   }, [store, triggerTTS])
@@ -162,50 +196,37 @@ export default function App() {
   const handleLangChange = useCallback(async (newLang) => {
     store.stopSpeaking()           // stop any current audio immediately
     store.setLang(newLang)         // update lang state
-    if (store.clsData && store.anaData) {
-      store.setAnaData(null)       // show skeleton while refetching
-      try {
-        const a = await apiAnalyze(
-          store.clsData.class, store.clsData.category || store.clsData.class,
-          store.clsData.bin?.type, store.clsData.confidence,
-          store.clsData.is_waste !== false, newLang.code
-        )
-        store.bumpUsage('chat')
-        if (!a.error) {
-          store.setAnaData(a)
-          // Build script from freshly translated content
-          const steps  = Array.isArray(a.steps) ? a.steps : []
-          const intro  = a.image_desc || `This is a ${store.clsData.class}.`
-          const script = intro + (steps.length
-            ? ' ' + steps.map((s, i) =>
-                `Step ${i + 1}: ${String(s).replace(/^step\s*\d+[:.)\-\s]*/i, '')}`
-              ).join('. ')
-            : '')
-          // Pass newLang.code explicitly — avoids stale closure reading old lang
-          triggerTTS(script, true, newLang.code)
+    const seq = ++langSeq.current
+    if (!(store.clsData && store.anaData)) return
+    const cls = store.clsData
+    store.setAnaData(null)         // show skeleton while refetching
+    try {
+      const a = await apiAnalyze(
+        cls.class, cls.category || cls.class, cls.bin?.type, cls.confidence,
+        cls.is_waste !== false, newLang.code
+      )
+      store.bumpUsage('chat')
+      if (seq !== langSeq.current) return      // user switched again meanwhile
+      if (a.error) return
+      store.setAnaData(a)
+      triggerTTS(buildScript(a, cls, newLang.code), newLang.code)
 
-          // Retranslate chat history
-          if (store.history.length > 0) {
-            const newHistory = []
-            for (const msg of store.history) {
-              if (msg.role === 'assistant') {
-                try {
-                  const r = await apiChat(
-                    store.clsData.class, store.clsData.category || store.clsData.class,
-                    store.clsData.bin?.type, store.clsData.confidence,
-                    newLang.code,
-                    [{ role: 'user', content: `Translate this to ${newLang.label}, keep the same meaning and tone: "${msg.content}"` }]
-                  )
-                  store.bumpUsage('chat')
-                  newHistory.push({ ...msg, content: r.text || msg.content })
-                } catch { newHistory.push(msg) }
-              } else { newHistory.push(msg) }
-            }
-            store.setHistory(newHistory)
-          }
-        }
-      } catch {}
-    }
+      // Retranslate chat history (in parallel, not one call at a time)
+      if (store.history.length > 0) {
+        const newHistory = await Promise.all(store.history.map(async (msg) => {
+          if (msg.role !== 'assistant') return msg
+          try {
+            const r = await apiChat(
+              cls.class, cls.category || cls.class, cls.bin?.type, cls.confidence, newLang.code,
+              [{ role: 'user', content: `Translate this to ${newLang.label}, keep the same meaning and tone: "${msg.content}"` }]
+            )
+            store.bumpUsage('chat')
+            return { ...msg, content: r.text || msg.content }
+          } catch { return msg }
+        }))
+        if (seq === langSeq.current) store.setHistory(newHistory)
+      }
+    } catch {}
   }, [store, triggerTTS])
 
   // ── Chat send ──────────────────────────────────────────────────
@@ -225,7 +246,7 @@ export default function App() {
       if (r.error || !r.text) throw new Error('no text')
       const botMsg = { role: 'assistant', content: r.text, provider: r.provider }
       store.setHistory(h => [...h, botMsg])
-      triggerTTS(r.text, false)
+      triggerTTS(r.text)
     } catch {
       store.setHistory(h => [...h, { role: 'assistant', content: 'Could not answer that right now — please try again.', provider: null }])
     } finally { setChatLoading(false) }
@@ -234,128 +255,153 @@ export default function App() {
   // ── Read aloud ─────────────────────────────────────────────────
   const handleReadAloud = useCallback(() => {
     if (!store.anaData || !store.clsData) return
-    const steps    = Array.isArray(store.anaData.steps) ? store.anaData.steps : []
-    const intro    = store.anaData.image_desc || `This is a ${store.clsData.class}.`
-    const script   = intro + ' ' + steps.map((s, i) =>
-      `Step ${i + 1}: ${String(s).replace(/^step\s*\d+[:.)\-\s]*/i, '')}`
-    ).join('. ')
-    triggerTTS(script, true)
+    triggerTTS(buildScript(store.anaData, store.clsData, store.lang.code))
   }, [store, triggerTTS])
 
+  const idle = store.phase === 'idle'
+  const inputProps = {
+    type: 'file', accept: 'image/*', style: { display: 'none' },
+    onChange: (e) => { const f = e.target.files?.[0]; if (f) handleFile(f); e.target.value = '' },
+  }
+
   return (
-    <div style={{ maxWidth: 430, margin: '0 auto', minHeight: '100svh', display: 'flex', flexDirection: 'column', paddingBottom: `calc(130px + env(safe-area-inset-bottom))` }}>
+    <div className="app">
+      <AnimatePresence>
+        {showIntro && (
+          <Splash key="splash" onDone={() => {
+            try { sessionStorage.setItem('introSeen', '1') } catch {}
+            setShowIntro(false)
+          }} />
+        )}
+      </AnimatePresence>
 
       <Header lang={store.lang} onLangChange={handleLangChange} onSettingsOpen={() => store.setSettingsOpen(true)} acColor={acColor} />
 
-      {/* Streak bar */}
-      <StreakBar points={store.points} streak={store.streak} earnedNow={earnedNow} />
+      <main className="app-main">
+        {/* ── Left: capture ─────────────────────────────────── */}
+        <section className="col-capture" aria-label="Photo">
+          <StreakBar points={store.points} streak={store.streak} earnedNow={earnedNow} />
 
-      {/* Scan history */}
-      {store.scanLog.length > 0 && store.phase === 'idle' && (
-        <div style={{ marginTop: 10 }}>
-          <ScanHistory log={store.scanLog} onClear={store.clearLog} />
-        </div>
-      )}
+          <CameraZone
+            img64={store.img64} clsData={store.clsData} phase={store.phase}
+            onFile={handleFile} onPick={openUpload}
+          />
 
-      <CameraZone img64={store.img64} clsData={store.clsData} phase={store.phase} onFile={handleFile} />
+          <BottomBar
+            phase={store.phase}
+            onTakePhoto={openCamera} onUpload={openUpload}
+            onAnalyse={handleAnalyse} onReset={store.reset}
+          />
+        </section>
 
-      <div style={{ padding: '12px 16px 0', display: 'flex', flexDirection: 'column', gap: 12 }}>
+        {/* ── Right: results ────────────────────────────────── */}
+        <section className="col-results" aria-label="Result" aria-live="polite">
+          <AnimatePresence>
+            {store.error && (
+              <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
+                role="alert"
+                style={{ textAlign: 'center', fontSize: 13, color: '#fca5a5', padding: '10px 12px', borderRadius: 12, background: 'rgba(239,68,68,.08)', border: '1px solid rgba(239,68,68,.2)' }}
+              >{store.error}</motion.div>
+            )}
+          </AnimatePresence>
 
-        {/* Error */}
-        <AnimatePresence>
-          {store.error && (
-            <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
-              style={{ textAlign: 'center', fontSize: 12.5, color: '#ef4444', padding: '0 4px' }}
-            >{store.error}</motion.div>
+          {/* Confidence warning */}
+          <AnimatePresence>
+            {store.clsData && store.clsData.confidence < 0.6 && store.phase === 'result' && (
+              <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                <ConfidenceWarning clsData={store.clsData} onConfirm={handleConfirm} />
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          {/* Skeleton */}
+          <AnimatePresence>
+            {(store.phase === 'analysing' || store.phase === 'classifying') && !store.anaData && (
+              <motion.div key="skel" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                <Skeleton />
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          {/* Analysis card */}
+          <AnimatePresence>
+            {store.anaData && (
+              <motion.div key="ana" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
+                <AnalysisCard
+                  ana={store.anaData}
+                  cls={store.clsData}
+                  speaking={store.speaking}
+                  onReadAloud={handleReadAloud}
+                  onStop={store.stopSpeaking}
+                  city={store.city}
+                />
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          {/* Chat */}
+          <AnimatePresence>
+            {store.phase === 'result' && store.anaData && (
+              <motion.div key="chat" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
+                <ChatCard
+                  history={store.history}
+                  loading={chatLoading}
+                  onSend={handleChatSend}
+                  onListen={(text) => triggerTTS(text)}
+                />
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          {/* Idle: history + how it works */}
+          {(idle || store.phase === 'loaded') && !store.anaData && (
+            <>
+              {store.scanLog.length > 0 && <ScanHistory log={store.scanLog} onClear={store.clearLog} />}
+              <HowItWorks />
+            </>
           )}
-        </AnimatePresence>
 
-        {/* Confidence warning */}
-        <AnimatePresence>
-          {store.clsData && store.clsData.confidence < 0.6 && store.phase === 'result' && (
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-              <ConfidenceWarning clsData={store.clsData} onConfirm={handleConfirm} />
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {/* Skeleton */}
-        <AnimatePresence>
-          {store.phase === 'analysing' && !store.anaData && (
-            <motion.div key="skel" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-              <Skeleton />
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {/* Analysis card */}
-        <AnimatePresence>
-          {store.anaData && (
-            <motion.div key="ana" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
-              <AnalysisCard
-                ana={store.anaData}
-                cls={store.clsData}
-                speaking={store.speaking}
-                onReadAloud={handleReadAloud}
-                onStop={store.stopSpeaking}
-                city={store.city}
-              />
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {/* Chat */}
-        <AnimatePresence>
-          {store.phase === 'result' && store.anaData && (
-            <motion.div key="chat" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
-              <ChatCard
-                history={store.history}
-                loading={chatLoading}
-                onSend={handleChatSend}
-                onListen={(text) => triggerTTS(text, false)}
-              />
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {/* PWA install banner */}
-        <AnimatePresence>
-          {installPrompt && (
-            <motion.div
-              initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
-              style={{
-                display: 'flex', alignItems: 'center', gap: 10,
-                background: 'var(--s2)', border: '1px solid var(--ln2)',
-                borderRadius: 14, padding: '10px 14px',
-              }}
-            >
-              <span style={{ fontSize: 20 }}>📲</span>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--tx)' }}>Install Which Bin?</div>
-                <div style={{ fontSize: 11.5, color: 'var(--tx3)' }}>Add to home screen for instant access</div>
-              </div>
-              <button
-                onClick={async () => {
-                  installPrompt.prompt()
-                  const { outcome } = await installPrompt.userChoice
-                  if (outcome === 'accepted') setInstallPrompt(null)
-                }}
-                style={{ padding: '6px 12px', borderRadius: 8, background: acColor, color: '#fff', fontSize: 12.5, fontWeight: 600, flexShrink: 0 }}
+          {/* PWA install banner */}
+          <AnimatePresence>
+            {installPrompt && (
+              <motion.div
+                initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
+                className="card"
+                style={{ display: 'flex', alignItems: 'center', gap: 10, borderRadius: 16, padding: '10px 14px' }}
               >
-                Install
-              </button>
-              <button onClick={() => setInstallPrompt(null)} style={{ color: 'var(--tx3)', fontSize: 18, lineHeight: 1, flexShrink: 0 }}>×</button>
-            </motion.div>
-          )}
-        </AnimatePresence>
+                <span style={{ fontSize: 20 }}>📲</span>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--tx)' }}>Install Which Bin?</div>
+                  <div style={{ fontSize: 11.5, color: 'var(--tx3)' }}>Add to your home screen for instant access</div>
+                </div>
+                <button
+                  onClick={async () => {
+                    installPrompt.prompt()
+                    const { outcome } = await installPrompt.userChoice
+                    if (outcome === 'accepted') setInstallPrompt(null)
+                  }}
+                  className="btn btn-primary" style={{ flex: 'none', minHeight: 36, padding: '0 14px', fontSize: 13, borderRadius: 10 }}
+                >
+                  Install
+                </button>
+                <button onClick={() => setInstallPrompt(null)} aria-label="Dismiss" style={{ color: 'var(--tx3)', fontSize: 20, lineHeight: 1, width: 32, height: 32 }}>×</button>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </section>
+      </main>
 
-        <Footer />
-      </div>
+      <Footer />
 
-      <BottomBar phase={store.phase} onShoot={() => fileRef.current?.click()} onAnalyse={handleAnalyse} onReset={store.reset} acColor={acColor} />
+      {/* Hidden pickers: capture → phone camera app, upload → gallery / file browser */}
+      <input ref={captureRef} {...inputProps} capture="environment" />
+      <input ref={uploadRef}  {...inputProps} />
 
-      <input ref={fileRef} type="file" accept="image/*" capture="environment" style={{ display: 'none' }}
-        onChange={e => { const f = e.target.files[0]; if (f) handleFile(f); e.target.value = '' }} />
+      <AnimatePresence>
+        {cameraOpen && (
+          <CameraModal key="cam" onCapture={handleFile} onClose={() => setCameraOpen(false)} onUploadInstead={openUpload} />
+        )}
+      </AnimatePresence>
 
       <SettingsDrawer
         open={store.settingsOpen}

@@ -34,7 +34,7 @@ export default function ConfidenceWarning({ clsData, onConfirm }) {
       <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap' }}>
         {/* Current guess */}
         <button
-          onClick={() => onConfirm(clsData.class, clsData.category)}
+          onClick={() => onConfirm(clsData.class, clsData.category, clsData.bin?.type)}
           style={{
             display: 'inline-flex', alignItems: 'center', gap: 6,
             padding: '6px 12px', borderRadius: 999, fontSize: 12.5, fontWeight: 600,
@@ -46,11 +46,10 @@ export default function ConfidenceWarning({ clsData, onConfirm }) {
         </button>
         {/* Alternatives */}
         {others.map(alt => {
-          const b = clsData.top3.find(t => t.class === alt.class)
           return (
             <button
               key={alt.class}
-              onClick={() => onConfirm(alt.class, alt.class)}
+              onClick={() => onConfirm(alt.class, alt.category || alt.class, alt.bin)}
               style={{
                 display: 'inline-flex', alignItems: 'center', gap: 6,
                 padding: '6px 12px', borderRadius: 999, fontSize: 12.5, fontWeight: 600,
@@ -58,7 +57,7 @@ export default function ConfidenceWarning({ clsData, onConfirm }) {
                 color: 'var(--tx2)', cursor: 'pointer', transition: 'background .15s',
               }}
             >
-              {alt.class} ({Math.round(alt.confidence * 100)}%)
+              {BIN_INFO[alt.bin]?.emoji} {alt.class} ({Math.round(alt.confidence * 100)}%)
             </button>
           )
         })}

@@ -7,7 +7,7 @@ export default function ScanHistory({ log, onSelect, onClear }) {
   if (!log || log.length === 0) return null
 
   return (
-    <div style={{ padding: '0 16px' }}>
+    <div>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <Clock size={12} color="var(--tx3)" />
