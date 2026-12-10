@@ -4,7 +4,8 @@ const post = async (url, body) => {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   })
-  return res.json()
+  try { return await res.json() }
+  catch { return { error: `HTTP ${res.status}` } }   // e.g. HTML timeout page
 }
 
 export const classify = (image) => post('/api/classify', { image })
@@ -31,7 +32,8 @@ export const chat = (label, category, bin, confidence, lang, messages) =>
     messages,
   })
 
-export const tts = (text, languageCode, speaker, full = false, pace = 1.05) =>
-  post('/api/tts', { text, language_code: languageCode, speaker, full, pace })
+// speed is a multiplier on the server's per-language pace (0.8 / 1.0 / 1.2)
+export const tts = (text, languageCode, speaker, speed = 1) =>
+  post('/api/tts', { text, language_code: languageCode, speaker, full: true, speed })
 
 

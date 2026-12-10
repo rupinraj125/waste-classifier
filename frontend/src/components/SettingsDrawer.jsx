@@ -1,4 +1,5 @@
-import React, { useState, useRef } from 'react'
+import React, { useState } from 'react'
+import { player } from '../speech.js'
 import { motion, AnimatePresence } from 'framer-motion'
 import { X, Volume2, Play, Square, BarChart2, Zap, MessageCircle, MapPin, Gauge, Search, Server } from 'lucide-react'
 import { VOICES, LANGUAGES, VOICE_PREVIEWS, TTS_SPEEDS, CITIES } from '../constants.js'
@@ -77,54 +78,20 @@ export default function SettingsDrawer({
   const [genderTab, setGender]  = useState('all')   // all | Male | Female
   const [search, setSearch]     = useState('')
   const [playingId, setPlayingId] = useState(null)
-  const audRef = useRef(new Audio())
-  const stopRef = useRef(false)
 
-  // ── Preview: plays immediately, stops previous ─────────────────
+  // ── Preview: plays immediately via the shared player (cached → free replays)
   const handlePreview = async (v) => {
-    // Stop any current preview
-    stopRef.current = true
-    audRef.current.pause()
-    audRef.current.src = ''
-    setPlayingId(null)
-
-    if (playingId === v.id) return  // toggle off if same voice tapped
-
-    stopRef.current = false
+    if (playingId === v.id) { player.stop(); setPlayingId(null); return }  // toggle off
     setPlayingId(v.id)
-
-    try {
-      const previewText = VOICE_PREVIEWS[lang.code] || VOICE_PREVIEWS['en-IN']
-      const r = await fetch('/api/tts', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          text: previewText,
-          language_code: lang.code,
-          speaker: v.id,
-          full: true,
-          pace: 1.0,
-        }),
-      }).then(r => r.json())
-
-      if (stopRef.current || r.disabled || !r.audio) {
-        setPlayingId(null)
-        return
-      }
-      audRef.current.src = `data:${r.mime || 'audio/mpeg'};base64,${r.audio}`
-      await audRef.current.play()
-      await new Promise(res => {
-        audRef.current.onended = res
-        audRef.current.onerror = res
-      })
-    } catch {}
-    if (!stopRef.current) setPlayingId(null)
+    await player.speak(VOICE_PREVIEWS[lang.code] || VOICE_PREVIEWS['en-IN'], {
+      lang: lang.code, voice: v.id, speed: ttsSpeed?.pace ?? 1, id: `preview:${v.id}`,
+    })
+    setPlayingId(cur => (cur === v.id ? null : cur))
   }
 
+  // Only stop if a preview is what's playing — closing the drawer must not cut off "Read aloud"
   const stopPreview = () => {
-    stopRef.current = true
-    audRef.current.pause()
-    audRef.current.src = ''
+    if (player.state.id?.startsWith('preview:')) player.stop()
     setPlayingId(null)
   }
 

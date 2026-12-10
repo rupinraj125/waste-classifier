@@ -1,61 +1,101 @@
-import React, { useRef } from 'react'
-import { Camera } from 'lucide-react'
+import React, { useState } from 'react'
+import { ImagePlus } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { BIN_INFO } from '../constants.js'
 
-export default function CameraZone({ img64, clsData, phase, onFile }) {
-  const inputRef = useRef(null)
+const isImage = (f) => f && (f.type?.startsWith('image/') || /\.(jpe?g|png|webp|gif|bmp|heic|heif|avif)$/i.test(f.name || ''))
+
+// Viewfinder corner, echoes the logo
+function Corner({ pos, color }) {
+  const v = pos[0] === 't' ? { top: 16, borderTopWidth: 3 } : { bottom: 16, borderBottomWidth: 3 }
+  const h = pos[1] === 'l' ? { left: 16, borderLeftWidth: 3 } : { right: 16, borderRightWidth: 3 }
+  const r = { tl: '12px 0 0 0', tr: '0 12px 0 0', bl: '0 0 0 12px', br: '0 0 12px 0' }[pos]
+  return <span style={{ position: 'absolute', width: 34, height: 34, borderStyle: 'solid', borderWidth: 0, borderColor: color, borderRadius: r, transition: 'border-color .2s', ...v, ...h }} />
+}
+
+export default function CameraZone({ img64, clsData, phase, onFile, onPick }) {
+  const [drag, setDrag] = useState(false)
   const binInfo = clsData ? (BIN_INFO[clsData.bin?.type] || BIN_INFO.landfill) : null
   const hasResult = clsData && (phase === 'analysing' || phase === 'result')
+  const busy = phase === 'classifying' || phase === 'analysing'
+
+  const dropProps = {
+    onDragOver:  (e) => { e.preventDefault(); if (!busy) setDrag(true) },
+    onDragLeave: (e) => { if (!e.currentTarget.contains(e.relatedTarget)) setDrag(false) },
+    onDrop: (e) => {
+      e.preventDefault(); setDrag(false)
+      if (busy) return
+      const f = [...(e.dataTransfer?.files || [])].find(isImage)
+      if (f) onFile(f)
+    },
+  }
 
   return (
     <>
-      {/* Idle — fixed aspect ratio box */}
+      {/* Idle — drop zone (tap/click opens the picker; drag & drop and paste work on PC) */}
       {!img64 && (
         <div
-          onClick={() => inputRef.current?.click()}
+          {...dropProps}
+          role="button" tabIndex={0}
+          aria-label="Add a photo of the item"
+          onClick={onPick}
+          onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onPick())}
+          className="drop-zone"
           style={{
-            margin: '4px 16px 0',
-            borderRadius: 24,
-            background: 'var(--s1)',
-            aspectRatio: '4/5',
-            position: 'relative',
-            border: '1.5px dashed var(--ln2)',
-            cursor: 'pointer',
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 14,
-            padding: 24,
-            textAlign: 'center',
-            overflow: 'hidden',
+            margin: '4px 16px 0', borderRadius: 26, position: 'relative', overflow: 'hidden',
+            background: drag
+              ? 'radial-gradient(circle at 50% 45%, rgba(79,142,247,.22), rgba(15,16,24,.95) 70%)'
+              : 'radial-gradient(circle at 50% 40%, rgba(79,142,247,.10), rgba(15,16,24,.92) 70%)',
+            border: `1.5px ${drag ? 'solid' : 'dashed'} ${drag ? 'var(--ac)' : 'var(--ln2)'}`,
+            cursor: 'pointer', display: 'flex', flexDirection: 'column',
+            alignItems: 'center', justifyContent: 'center', gap: 14, padding: 28, textAlign: 'center',
+            transition: 'border-color .2s, background .3s',
           }}
         >
+          {['tl', 'tr', 'bl', 'br'].map(p => <Corner key={p} pos={p} color={drag ? 'var(--ac)' : 'rgba(136,146,176,.35)'} />)}
+
+          {/* Scan line */}
           <motion.div
-            animate={{ scale: [1, 1.04, 1] }}
-            transition={{ repeat: Infinity, duration: 2.5, ease: 'easeInOut' }}
+            aria-hidden
+            animate={{ top: ['18%', '82%', '18%'] }}
+            transition={{ repeat: Infinity, duration: 4.5, ease: 'easeInOut' }}
+            style={{ position: 'absolute', left: '14%', right: '14%', height: 2, borderRadius: 2,
+              background: 'linear-gradient(90deg, transparent, rgba(79,142,247,.7), rgba(22,196,127,.7), transparent)',
+              boxShadow: '0 0 18px rgba(79,142,247,.5)', opacity: .55 }}
+          />
+
+          <motion.div
+            animate={drag ? { scale: 1.12 } : { scale: [1, 1.05, 1] }}
+            transition={drag ? { type: 'spring', damping: 12 } : { repeat: Infinity, duration: 2.6, ease: 'easeInOut' }}
             style={{
-              width: 72, height: 72, borderRadius: '50%',
-              background: 'var(--s3)', border: '1.5px solid var(--ln2)',
-              display: 'grid', placeItems: 'center',
-              boxShadow: '0 0 32px var(--acs)',
+              width: 76, height: 76, borderRadius: 24, position: 'relative',
+              background: 'var(--brand)', display: 'grid', placeItems: 'center',
+              boxShadow: '0 10px 40px rgba(79,142,247,.35), inset 0 1px 0 rgba(255,255,255,.25)',
             }}
           >
-            <Camera size={30} color="var(--ac)" />
+            <ImagePlus size={32} color="#fff" />
           </motion.div>
-          <p style={{ color: 'var(--tx3)', fontSize: 13.5, maxWidth: '22ch', lineHeight: 1.5 }}>
-            Snap or upload any item — we'll tell you exactly where it goes
-          </p>
-          <small style={{ color: 'var(--tx3)', fontSize: 11, opacity: .6 }}>Tap anywhere to open camera</small>
+          <div style={{ position: 'relative' }}>
+            <p style={{ fontFamily: 'var(--fh)', fontWeight: 700, fontSize: 19, letterSpacing: '-.02em', color: 'var(--tx)' }}>
+              {drag ? 'Drop it here' : 'Show me your waste'}
+            </p>
+            <p style={{ color: 'var(--tx2)', fontSize: 13.5, maxWidth: '30ch', lineHeight: 1.55, marginTop: 6 }}>
+              Snap or upload any item — I’ll tell you exactly which bin it goes in, out loud.
+            </p>
+          </div>
+          <small className="desktop-only" style={{ color: 'var(--tx3)', fontSize: 11.5, position: 'relative' }}>
+            Drag &amp; drop · paste with Ctrl+V · or click to browse
+          </small>
         </div>
       )}
 
       {/* Loaded — photo with result strip BELOW (no clipping, natural height) */}
       {img64 && (
-        <div style={{
+        <div {...dropProps} style={{
           margin: '4px 16px 0',
-          borderRadius: 24,
+          borderRadius: 26,
+          boxShadow: binInfo ? `0 12px 40px ${binInfo.glow}` : '0 12px 40px rgba(0,0,0,.35)',
+          outline: drag ? '2px solid var(--ac)' : 'none', outlineOffset: 3,
           overflow: 'hidden',
           border: `1.5px solid ${binInfo ? binInfo.color + '88' : 'var(--ln2)'}`,
           background: '#000',
@@ -179,15 +219,6 @@ export default function CameraZone({ img64, clsData, phase, onFile }) {
           )}
         </div>
       )}
-
-      <input
-        ref={inputRef}
-        type="file"
-        accept="image/*"
-        capture="environment"
-        style={{ display: 'none' }}
-        onChange={e => { const f = e.target.files[0]; if (f) onFile(f); e.target.value = '' }}
-      />
     </>
   )
 }
