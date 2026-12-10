@@ -74,10 +74,17 @@
 
 ## Run it
 
+**Windows (easiest):** install [Python 3.12](https://www.python.org/downloads/) (tick *Add to PATH*), then
+
+1. double-click **`install.bat`** — sets everything up and opens `.env` for your API keys
+2. double-click **`start.bat`** — opens the app at http://localhost:3001
+
+**Any OS / editing the UI:**
+
 ```bash
-cp .env.example .env                                  # add GROQ / GEMINI / SARVAM keys
-pip install -r requirements.txt && python dev_server.py   # backend  → :3001
-cd frontend && npm install && npm run dev             # website  → http://localhost:5173
+cp .env.example .env                                     # add GROQ / GEMINI / SARVAM keys
+pip install -r requirements.txt && python dev_server.py  # app + API → http://localhost:3001
+cd frontend && npm install && npm run dev                # live-reload UI → http://localhost:5173
 ```
 
 Deploy: `cd frontend && npm run build`, push to GitHub, import the repo on Vercel, and add the same keys there.
