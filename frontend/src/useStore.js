@@ -1,5 +1,27 @@
-import { useState, useRef, useCallback } from 'react'
+import { useState, useCallback, useEffect } from 'react'
 import { VOICES, LANGUAGES, TTS_SPEEDS, CITIES } from './constants.js'
+import { player } from './speech.js'
+
+// Downscale to a 64px JPEG thumbnail. Waits for the image to decode first —
+// drawing synchronously after setting src produced blank thumbnails.
+function makeThumb(dataUrl) {
+  return new Promise(resolve => {
+    if (!dataUrl) return resolve(null)
+    const img = new Image()
+    img.onload = () => {
+      try {
+        const s  = Math.min(1, 64 / Math.max(img.naturalWidth, img.naturalHeight))
+        const cv = document.createElement('canvas')
+        cv.width  = Math.max(1, Math.round(img.naturalWidth  * s))
+        cv.height = Math.max(1, Math.round(img.naturalHeight * s))
+        cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height)
+        resolve(cv.toDataURL('image/jpeg', 0.6))
+      } catch { resolve(null) }
+    }
+    img.onerror = () => resolve(null)
+    img.src = dataUrl
+  })
+}
 
 const LS = {
   get: (k, def) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : def } catch { return def } },
@@ -29,30 +51,15 @@ export function useStore() {
   // settings drawer
   const [settingsOpen, setSettingsOpen] = useState(false)
 
-  // TTS
-  const [speaking, setSpeaking] = useState(false)
-  const audRef  = useRef(new Audio())
-  const stopRef = useRef(false)
+  // TTS — state mirrors the shared player (see speech.js)
+  const [speaking, setSpeaking] = useState(player.state.speaking)
+  useEffect(() => player.subscribe(s => setSpeaking(s.speaking)), [])
 
   // scan history (session + localStorage, max 20)
   const [scanLog, setScanLog] = useState(() => LS.get('scanLog', []))
 
-  const addScan = useCallback((entry) => {
-    // Downscale thumbnail to 64px before storing — prevents localStorage quota issues
-    const thumb = entry.img64
-      ? (() => {
-          try {
-            const img = new Image()
-            img.src = entry.img64
-            const cv = document.createElement('canvas')
-            const s = Math.min(1, 64 / Math.max(img.naturalWidth || 64, img.naturalHeight || 64))
-            cv.width  = Math.round((img.naturalWidth  || 64) * s)
-            cv.height = Math.round((img.naturalHeight || 64) * s)
-            cv.getContext('2d')?.drawImage(img, 0, 0, cv.width, cv.height)
-            return cv.toDataURL('image/jpeg', 0.5)
-          } catch { return null }
-        })()
-      : null
+  const addScan = useCallback(async (entry) => {
+    const thumb = await makeThumb(entry.img64)
     setScanLog(prev => {
       const updated = [{ ...entry, img64: thumb }, ...prev].slice(0, 20)
       LS.set('scanLog', updated)
@@ -106,12 +113,7 @@ export function useStore() {
   }, [])
 
   // TTS helpers
-  const stopSpeaking = useCallback(() => {
-    stopRef.current = true
-    audRef.current.pause()
-    audRef.current.src = ''
-    setSpeaking(false)
-  }, [])
+  const stopSpeaking = useCallback(() => player.stop(), [])
 
   const reset = useCallback(() => {
     stopSpeaking()
@@ -135,8 +137,7 @@ export function useStore() {
     ttsSpeed, setSpeed,
     city, setCity,
     settingsOpen, setSettingsOpen,
-    speaking, setSpeaking,
-    audRef, stopRef,
+    speaking,
     usage, bumpUsage,
     scanLog, addScan, clearLog,
     points, streak,

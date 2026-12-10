@@ -1,24 +1,23 @@
 import React from 'react'
+import Logo from './Logo.jsx'
 
 export default function Footer() {
   return (
-    <footer style={{ padding: '8px 20px 12px', textAlign: 'center' }}>
-      {/* Credits */}
-      <div style={{
-        background: 'var(--s2)', border: '1px solid var(--ln)',
-        borderRadius: 14, padding: '12px 16px', marginBottom: 10,
-      }}>
-        <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--tx)', marginBottom: 2 }}>
-          Made by <span style={{ color: 'var(--ac)' }}>Rupin Raj</span>
-        </div>
-        <div style={{ fontSize: 11.5, color: 'var(--tx3)' }}>
-          Class 9 – A &nbsp;·&nbsp; Immanuel MHSS
+    <footer style={{ padding: '28px 16px 16px', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
+      <div className="card" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px', borderRadius: 16, textAlign: 'left' }}>
+        <Logo size={34} />
+        <div>
+          <div style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--tx)' }}>
+            Made by <span style={{ background: 'var(--brand)', WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent', fontWeight: 700 }}>Rupin Raj</span>
+          </div>
+          <div style={{ fontSize: 11.5, color: 'var(--tx3)' }}>
+            Codathon 2026 · Class 9 – A · Immanuel MHSS
+          </div>
         </div>
       </div>
-      {/* Tech stack */}
-      <p style={{ fontSize: 10.5, color: 'var(--tx3)', lineHeight: 1.7 }}>
-        Vision &amp; chat by Groq (qwen3.8-27b) · voice by Sarvam AI<br/>
-        A guide — always check local rules for hazardous items.
+      <p style={{ fontSize: 11, color: 'var(--tx3)', lineHeight: 1.7, maxWidth: '52ch' }}>
+        Vision &amp; chat by Groq · fallback chat by Gemini · offline model: EfficientNetV2 (ONNX) · voice by Sarvam AI.<br />
+        A guide, not a rulebook — always follow local rules for hazardous waste.
       </p>
     </footer>
   )

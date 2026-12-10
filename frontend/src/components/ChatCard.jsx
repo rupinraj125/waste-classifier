@@ -4,6 +4,8 @@ import { Send, Volume2 } from 'lucide-react'
 import { PROV_LABEL } from '../constants.js'
 import Dots from './Dots.jsx'
 
+const SUGGESTIONS = ['How do I clean it?', 'Can it be reused?', 'What if it’s dirty?']
+
 function Bubble({ msg, onListen }) {
   const isMe = msg.role === 'user'
   return (
@@ -68,8 +70,20 @@ export default function ChatCard({ history, loading, onSend, onListen }) {
         <span style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.07em', color: 'var(--tx3)' }}>Ask a follow-up</span>
       </div>
 
+      {/* Suggestions when the thread is empty */}
+      {history.length === 0 && !loading && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7, padding: '12px 12px 2px' }}>
+          {SUGGESTIONS.map(q => (
+            <button key={q} onClick={() => onSend(q)}
+              style={{ fontSize: 12.5, padding: '7px 12px', borderRadius: 999, background: 'var(--s3)', border: '1px solid var(--ln2)', color: 'var(--tx2)', minHeight: 34 }}>
+              {q}
+            </button>
+          ))}
+        </div>
+      )}
+
       {/* Thread */}
-      <div ref={threadRef} style={{ display: 'flex', flexDirection: 'column', gap: 9, padding: '12px 12px 10px' }}>
+      <div ref={threadRef} style={{ display: history.length || loading ? 'flex' : 'none', flexDirection: 'column', gap: 9, padding: '12px 12px 10px' }}>
         <AnimatePresence>
           {history.map((msg, i) => (
             <Bubble key={i} msg={msg} onListen={onListen} />
@@ -97,12 +111,14 @@ export default function ChatCard({ history, loading, onSend, onListen }) {
         <input
           value={input}
           onChange={e => setInput(e.target.value)}
-          onKeyDown={e => e.key === 'Enter' && handleSend()}
+          onKeyDown={e => e.key === 'Enter' && !e.nativeEvent.isComposing && handleSend()}
+          enterKeyHint="send"
+          aria-label="Ask a follow-up question"
           placeholder="e.g. Can I leave the cap on?"
           autoComplete="off"
           style={{
             flex: 1, background: 'var(--s3)', border: '1.5px solid var(--ln2)',
-            borderRadius: 12, padding: '11px 13px', fontSize: 13.5, color: 'var(--tx)',
+            borderRadius: 12, padding: '11px 13px', fontSize: 16, color: 'var(--tx)', minWidth: 0,
             outline: 'none', transition: 'border-color .2s',
           }}
           onFocus={e => e.target.style.borderColor = 'var(--ac)'}
@@ -111,7 +127,7 @@ export default function ChatCard({ history, loading, onSend, onListen }) {
         <button
           onClick={handleSend}
           style={{
-            width: 42, height: 42, borderRadius: 12, flexShrink: 0,
+            width: 46, height: 46, borderRadius: 12, flexShrink: 0,
             background: 'linear-gradient(135deg, var(--ac), var(--acl))',
             color: '#fff', display: 'grid', placeItems: 'center',
             boxShadow: '0 4px 14px var(--acg)',

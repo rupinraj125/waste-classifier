@@ -50,7 +50,7 @@ export default function RecyclabilityScore({ category, acColor }) {
             position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column',
             alignItems: 'center', justifyContent: 'center', gap: 0,
           }}>
-            <span style={{ fontSize: 17, fontFamily: 'var(--fh)', fontWeight: 800, color: rec.color, lineHeight: 1 }}>{pct}%</span>
+            <span style={{ fontSize: 16, fontFamily: 'var(--fb)', fontWeight: 800, letterSpacing: '-.02em', color: rec.color, lineHeight: 1 }}>{pct}%</span>
           </div>
         </div>
 
