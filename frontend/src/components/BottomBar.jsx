@@ -3,10 +3,11 @@ import { Camera, Upload, ScanSearch, RotateCcw } from 'lucide-react'
 import Dots from './Dots.jsx'
 
 // Mobile: pinned to the bottom (thumb zone). Desktop (≥960px): inline under the photo.
-export default function BottomBar({ phase, onTakePhoto, onUpload, onAnalyse, onReset }) {
-  const isIdle    = phase === 'idle'
+export default function BottomBar({ phase, notWaste, onTakePhoto, onUpload, onAnalyse, onReset }) {
+  // After a "not waste" photo (face, pet, screenshot…) go straight back to picking a new one
+  const isIdle    = phase === 'idle' || (phase === 'result' && notWaste)
   const isLoading = phase === 'classifying' || phase === 'analysing'
-  const isResult  = phase === 'result'
+  const isResult  = phase === 'result' && !notWaste
 
   return (
     <div className="action-bar">

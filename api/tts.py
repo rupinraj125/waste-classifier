@@ -87,6 +87,10 @@ class handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def do_GET(self):
+        """Warm-up ping from the app on page load."""
+        self.send_response(204); self.end_headers()
+
     def do_POST(self):
         try:
             if not KEY and not KEY_FALLBACK:

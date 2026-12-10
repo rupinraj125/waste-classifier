@@ -143,10 +143,9 @@ def _sys_analyze(label, category, bin_type, conf, lang_code, is_waste):
         '"steps":["step one","step two"],'
         '"hazard_note":"One specific urgent warning if hazardous — JSON null if safe",'
         '"quick_tip":"One memorable line under 12 words they will actually use",'
-        '"speech":"The full spoken script: image_desc, then every step joined with natural '
-        'spoken transitions (like first, then, finally — in the target language, never the English words), '
-        'then the hazard note if any. Must flow as one natural paragraph a native speaker would say aloud. '
-        'Do NOT say Step 1, Step 2."}\n\n'
+        '"speech":"The steps as ONE natural spoken paragraph, joined with spoken transitions '
+        '(like first, then, finally — in the target language, never the English words), then the hazard '
+        'note if any. Do NOT repeat the item description and do NOT say Step 1, Step 2."}\n\n'
         f"ALL output must be in {lang_name}. "
         "Steps must fix the most common mistake people make with this exact item."
     )
@@ -265,6 +264,10 @@ class handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def do_GET(self):
+        """Warm-up ping from the app on page load."""
+        self.send_response(204); self.end_headers()
+
     def do_POST(self):
         try:
             n = int(self.headers.get("content-length", 0))
@@ -276,6 +279,8 @@ class handler(BaseHTTPRequestHandler):
             lang     = d.get("lang", "en-IN")
             is_waste = d.get("is_waste", True)
 
+            if not (d.get("label") or d.get("class")):
+                return self._send(400, {"error": "No item label provided."})
             if not GROQ_KEY and not GEMINI_KEY:
                 return self._send(503, {"error": "No LLM API keys set.", "disabled": True})
 

@@ -1,8 +1,8 @@
 import React, { useRef, useCallback, useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { BIN_INFO } from './constants.js'
-import { classify as apiClassify, analyze as apiAnalyze, chat as apiChat } from './api.js'
-import { player, buildScript } from './speech.js'
+import { classify as apiClassify, analyze as apiAnalyze, chat as apiChat, warmUp } from './api.js'
+import { player, buildScript, stepsScript } from './speech.js'
 import { useStore } from './useStore.js'
 
 import Header            from './components/Header.jsx'
@@ -19,6 +19,7 @@ import StreakBar         from './components/StreakBar.jsx'
 import Splash            from './components/Splash.jsx'
 import CameraModal       from './components/CameraModal.jsx'
 import HowItWorks        from './components/HowItWorks.jsx'
+import NotWasteCard      from './components/NotWasteCard.jsx'
 
 const haptic = (p) => { try { navigator.vibrate?.(p) } catch {} }
 
@@ -30,10 +31,12 @@ export default function App() {
   const [chatLoading, setChatLoading] = useState(false)
   const [earnedNow, setEarnedNow]     = useState(0)
   const [installPrompt, setInstallPrompt] = useState(null)
-  const [showIntro, setShowIntro] = useState(() => {
-    try { return !sessionStorage.getItem('introSeen') } catch { return true }
-  })
+  const [showIntro, setShowIntro] = useState(true)   // intro plays on every load
   const langSeq = useRef(0)     // drops stale responses when language is switched quickly
+  const busy = store.phase === 'classifying' || store.phase === 'analysing'
+
+  // Wake the API functions while the intro plays (no cold start on the first scan)
+  useEffect(() => { warmUp() }, [])
 
   // PWA install prompt capture
   useEffect(() => {
@@ -57,46 +60,65 @@ export default function App() {
   }, [binInfo])
 
   // ── Load image ─────────────────────────────────────────────────
+  // Any source (camera, upload, drop, paste) → validated 640px JPEG data URL.
   const handleFile = useCallback((file) => {
     if (!file) return
-    haptic(10)
     setCameraOpen(false)
+    const fail = (msg) => { store.setError(msg); haptic([50, 100, 50]) }
+    if (file.type && !file.type.startsWith('image/')) return fail('That file isn’t an image — choose a photo (JPG or PNG).')
+    if (file.size === 0) return fail('That image is empty — please try another photo.')
+    if (file.size > 40 * 1024 * 1024) return fail('That image is too large (over 40 MB). Try a smaller photo or a screenshot of it.')
+    haptic(10)
     const url = URL.createObjectURL(file)
     const im  = new Image()
+    im.decoding = 'async'
     im.onload = () => {
-      const MAX = 640, s = Math.min(1, MAX / Math.max(im.width, im.height))
-      const cv = document.createElement('canvas')
-      cv.width  = Math.round(im.width * s)
-      cv.height = Math.round(im.height * s)
-      cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height)
-      store.stopSpeaking()
-      store.setClsData(null)
-      store.setAnaData(null)
-      store.setHistory([])
-      store.setError('')
-      store.setImg64(cv.toDataURL('image/jpeg', .88))
-      cv.width = cv.height = 0      // release canvas backing store immediately
-      URL.revokeObjectURL(url)
-      store.setPhase('loaded')
+      try {
+        const w = im.naturalWidth, h = im.naturalHeight
+        if (!w || !h) throw new Error('empty')
+        if (Math.min(w, h) < 48) return fail('That image is too small to recognise — use a bigger photo.')
+        const MAX = 640, sc = Math.min(1, MAX / Math.max(w, h))
+        const cv = document.createElement('canvas')
+        cv.width = Math.max(1, Math.round(w * sc))
+        cv.height = Math.max(1, Math.round(h * sc))
+        const ctx = cv.getContext('2d')
+        ctx.fillStyle = '#fff'                       // transparent PNG/GIF → white, not black
+        ctx.fillRect(0, 0, cv.width, cv.height)
+        ctx.imageSmoothingQuality = 'high'
+        ctx.drawImage(im, 0, 0, cv.width, cv.height)
+        const data = cv.toDataURL('image/jpeg', .88)
+        cv.width = cv.height = 0                     // release canvas memory immediately
+        if (!data || data.length < 1000) throw new Error('blank')
+        store.stopSpeaking()
+        store.setClsData(null)
+        store.setAnaData(null)
+        store.setHistory([])
+        store.setError('')
+        store.setImg64(data)
+        store.setPhase('loaded')
+      } catch {
+        fail('Could not read that image — try a JPG or PNG photo.')
+      } finally {
+        URL.revokeObjectURL(url)
+      }
     }
     im.onerror = () => {
       URL.revokeObjectURL(url)
-      store.setError('Could not read that image (HEIC/RAW?) — try a JPG or PNG.')
+      fail('Could not open that image (HEIC/RAW formats may not work in this browser) — try a JPG or PNG.')
     }
     im.src = url
   }, [store])
 
   // ── Camera / upload ────────────────────────────────────────────
-  // Phones → the OS camera app (best quality, no permission prompt).
-  // Laptops/desktops → live webcam modal. No getUserMedia → file picker.
+  // In-app camera on every device: the page never leaves the screen, so phones
+  // can't discard it in the background (that made photos vanish on reload).
+  // No camera API (old browser / http) → the OS camera app via <input capture>.
   const openUpload = useCallback(() => { setCameraOpen(false); uploadRef.current?.click() }, [])
+  const openNativeCamera = useCallback(() => { setCameraOpen(false); captureRef.current?.click() }, [])
   const openCamera = useCallback(() => {
-    const touchFirst = window.matchMedia?.('(pointer: coarse)').matches && navigator.maxTouchPoints > 0
-    if (touchFirst) captureRef.current?.click()
-    else if (navigator.mediaDevices?.getUserMedia) setCameraOpen(true)
-    else uploadRef.current?.click()
+    if (navigator.mediaDevices?.getUserMedia && window.isSecureContext) setCameraOpen(true)
+    else captureRef.current?.click()
   }, [])
-  const busy = store.phase === 'classifying' || store.phase === 'analysing'
 
   // Paste an image from the clipboard (Ctrl/⌘+V) — screenshots, copied photos
   useEffect(() => {
@@ -121,50 +143,87 @@ export default function App() {
     }), [store])
 
   // ── Classify + Analyse ─────────────────────────────────────────
+  const ttsOpts = useCallback((lang) => ({
+    lang, voice: store.voice.id, speed: store.ttsSpeed?.pace ?? 1,
+    onRequest: (chars) => store.bumpUsage('tts', chars),
+  }), [store])
+
+  const finishWaste = useCallback(async (c, lang, announced) => {
+    store.setPhase('analysing')
+    const a = await apiAnalyze(c.class, c.category || c.class, c.bin?.type, c.confidence, true, lang)
+    store.bumpUsage('chat')
+    if (!a || a.error) throw new Error(a?.error || 'analyse failed')
+    store.setAnaData(a)
+    store.setPhase('result')
+    store.setHistory([])
+
+    const pts = store.awardPoints(c.bin?.type)
+    setEarnedNow(pts)
+    setTimeout(() => setEarnedNow(0), 3000)
+    haptic([10, 50, 20, 50, 30])
+    store.addScan({ label: c.class, binType: c.bin?.type, img64: store.img64, ts: Date.now() })
+
+    // Continue straight on from the announcement, or read everything if there wasn't one
+    if (announced !== null) player.append(stepsScript(a, lang), announced, ttsOpts(lang))
+    else player.speak(buildScript(a, c, lang), ttsOpts(lang))
+  }, [store, ttsOpts])
+
   const handleAnalyse = useCallback(async () => {
-    if (!store.img64) return
+    if (!store.img64 || busy) return
     haptic([20, 10, 20])
-    store.setPhase('classifying')
+    store.stopSpeaking()
     store.setError('')
+    store.setAnaData(null)
+    store.setPhase('classifying')
+    const lang = store.lang.code
+
+    let c
     try {
-      const c = await apiClassify(store.img64)
+      c = await apiClassify(store.img64, lang)
       store.bumpUsage('classify')
-      if (c.error) throw new Error(c.error)
-      store.setClsData(c)
-      haptic(15)
-      store.setPhase('analysing')
-
-      const a = await apiAnalyze(c.class, c.category || c.class, c.bin?.type, c.confidence, c.is_waste !== false, store.lang.code)
-      store.bumpUsage('chat')
-      if (a.error) throw new Error(a.error)
-      store.setAnaData(a)
-      store.setPhase('result')
-      store.setHistory([])
-
-      // Award points + streak
-      const pts = store.awardPoints(c.bin?.type)
-      setEarnedNow(pts)
-      setTimeout(() => setEarnedNow(0), 3000)
-      haptic([10, 50, 20, 50, 30])
-
-      // Add to scan log
-      store.addScan({
-        label:   c.class,
-        binType: c.bin?.type,
-        img64:   store.img64,
-        ts:      Date.now(),
-      })
-
-      // Auto-speak
-      triggerTTS(buildScript(a, c, store.lang.code))
-
+      if (!c || c.error || !c.class) throw new Error(c?.error || 'classify failed')
     } catch (err) {
-      store.setPhase(store.clsData ? 'result' : 'loaded')
-      store.setError('Could not identify — try a clearer, closer photo.')
-      haptic([50, 100, 50])
       console.error(err)
+      store.setPhase('loaded')
+      store.setError('Could not identify it — check your connection and try again.')
+      haptic([50, 100, 50])
+      return
     }
-  }, [store, triggerTTS])
+    store.setClsData(c)
+    haptic(15)
+
+    // Not a disposable item (a face, a pet, a screenshot, a blurry shot…)
+    if (c.is_waste === false) {
+      store.setPhase('result')
+      if (c.announce) player.speak(c.announce, ttsOpts(lang))
+      return
+    }
+
+    // Say "This is X, it goes in Y" immediately while the steps are being written
+    let announced = null
+    if (c.announce) { player.speak(c.announce, ttsOpts(lang)); announced = player.token }
+
+    try {
+      await finishWaste(c, lang, announced)
+    } catch (err) {
+      console.error(err)
+      store.setClsData(null)
+      store.setPhase('loaded')
+      store.setError('Could not load the steps right now — tap Identify to try again.')
+      haptic([50, 100, 50])
+    }
+  }, [store, busy, ttsOpts, finishWaste])
+
+  // User says a "not waste" photo really is waste → sort it anyway
+  const handleAnalyseAnyway = useCallback(async () => {
+    const c0 = store.clsData
+    if (!c0) return
+    const c = { ...c0, is_waste: true, category: 'other', bin: { type: 'landfill', color: 'black', emoji: '🗑️' }, top3: [], announce: '' }
+    store.stopSpeaking()
+    store.setClsData(c)
+    try { await finishWaste(c, store.lang.code, null) }
+    catch { store.setPhase('result'); store.setClsData(c0); store.setError('Could not load the steps right now — try again.') }
+  }, [store, finishWaste])
 
   // ── Confidence: user manually confirms an alternative ──────────
   const handleConfirm = useCallback(async (confirmedLabel, confirmedCategory, confirmedBin) => {
@@ -259,6 +318,10 @@ export default function App() {
   }, [store, triggerTTS])
 
   const idle = store.phase === 'idle'
+  const barProps = {
+    phase: store.phase, notWaste: store.clsData?.is_waste === false, onTakePhoto: openCamera, onUpload: openUpload,
+    onAnalyse: handleAnalyse, onReset: store.reset,
+  }
   const inputProps = {
     type: 'file', accept: 'image/*', style: { display: 'none' },
     onChange: (e) => { const f = e.target.files?.[0]; if (f) handleFile(f); e.target.value = '' },
@@ -268,16 +331,13 @@ export default function App() {
     <div className="app">
       <AnimatePresence>
         {showIntro && (
-          <Splash key="splash" onDone={() => {
-            try { sessionStorage.setItem('introSeen', '1') } catch {}
-            setShowIntro(false)
-          }} />
+          <Splash key="splash" onDone={() => setShowIntro(false)} />
         )}
       </AnimatePresence>
 
       <Header lang={store.lang} onLangChange={handleLangChange} onSettingsOpen={() => store.setSettingsOpen(true)} acColor={acColor} />
 
-      <main className="app-main">
+      <main className={`app-main${['classifying', 'analysing', 'result'].includes(store.phase) ? ' has-result' : ''}`}>
         {/* ── Left: capture ─────────────────────────────────── */}
         <section className="col-capture" aria-label="Photo">
           <StreakBar points={store.points} streak={store.streak} earnedNow={earnedNow} />
@@ -287,11 +347,7 @@ export default function App() {
             onFile={handleFile} onPick={openUpload}
           />
 
-          <BottomBar
-            phase={store.phase}
-            onTakePhoto={openCamera} onUpload={openUpload}
-            onAnalyse={handleAnalyse} onReset={store.reset}
-          />
+          <div className="desktop-only"><BottomBar {...barProps} /></div>
         </section>
 
         {/* ── Right: results ────────────────────────────────── */}
@@ -305,9 +361,15 @@ export default function App() {
             )}
           </AnimatePresence>
 
+          {/* Not waste: face, pet, screenshot, blurry… */}
+          {store.clsData?.is_waste === false && store.phase === 'result' && (
+            <NotWasteCard cls={store.clsData} onAnalyseAnyway={handleAnalyseAnyway}
+              onListen={(t) => player.speak(t, ttsOpts(store.lang.code))} />
+          )}
+
           {/* Confidence warning */}
           <AnimatePresence>
-            {store.clsData && store.clsData.confidence < 0.6 && store.phase === 'result' && (
+            {store.clsData && store.clsData.is_waste !== false && store.clsData.confidence < 0.6 && store.phase === 'result' && (
               <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
                 <ConfidenceWarning clsData={store.clsData} onConfirm={handleConfirm} />
               </motion.div>
@@ -356,7 +418,7 @@ export default function App() {
           {/* Idle: history + how it works */}
           {(idle || store.phase === 'loaded') && !store.anaData && (
             <>
-              {store.scanLog.length > 0 && <ScanHistory log={store.scanLog} onClear={store.clearLog} />}
+              {store.scanLog.length > 0 && <div className="hide-short"><ScanHistory log={store.scanLog} onClear={store.clearLog} /></div>}
               <HowItWorks />
             </>
           )}
@@ -388,10 +450,12 @@ export default function App() {
               </motion.div>
             )}
           </AnimatePresence>
+          <Footer />
         </section>
       </main>
 
-      <Footer />
+      {/* Mobile: action bar sits at the bottom of the screen (thumb zone) */}
+      <div className="mobile-only"><BottomBar {...barProps} /></div>
 
       {/* Hidden pickers: capture → phone camera app, upload → gallery / file browser */}
       <input ref={captureRef} {...inputProps} capture="environment" />
@@ -399,7 +463,7 @@ export default function App() {
 
       <AnimatePresence>
         {cameraOpen && (
-          <CameraModal key="cam" onCapture={handleFile} onClose={() => setCameraOpen(false)} onUploadInstead={openUpload} />
+          <CameraModal key="cam" onCapture={handleFile} onClose={() => setCameraOpen(false)} onUploadInstead={openUpload} onNativeCamera={openNativeCamera} />
         )}
       </AnimatePresence>
 

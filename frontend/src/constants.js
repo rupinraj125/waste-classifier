@@ -3,6 +3,7 @@ export const BIN_INFO = {
   compost:   { color: '#d97706', glow: 'rgba(217,119,6,.22)',   soft: 'rgba(217,119,6,.1)',   label: 'Compost / Wet Waste',          emoji: '🟤' },
   hazardous: { color: '#ef4444', glow: 'rgba(239,68,68,.22)',   soft: 'rgba(239,68,68,.1)',   label: 'Hazardous — Special Drop-off', emoji: '⚠️' },
   landfill:  { color: '#64748b', glow: 'rgba(100,116,139,.22)', soft: 'rgba(100,116,139,.1)', label: 'General Waste',                emoji: '🗑️' },
+  none:      { color: '#8b5cf6', glow: 'rgba(139,92,246,.22)',  soft: 'rgba(139,92,246,.1)',  label: 'Not waste',                    emoji: '🙂' },
 }
 
 export const VOICES = [

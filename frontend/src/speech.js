@@ -35,14 +35,9 @@ export function cleanForSpeech(text) {
 const endSentence = (s, lang) =>
   SENTENCE_END.test(s) ? s : s + (DANDA_LANGS.has(lang) ? '।' : '.')
 
-// Spoken script for an analysis result. Prefers the LLM's own `speech`
-// paragraph (natural transitions, fully in-language); otherwise builds one
-// with localised step words instead of English "Step 1:" inside Tamil text.
-export function buildScript(ana, cls, lang) {
+function stepsBody(ana, lang) {
   if (ana?.speech && String(ana.speech).trim()) return cleanForSpeech(ana.speech)
   const parts = []
-  const intro = ana?.image_desc || (lang === 'en-IN' && cls?.class ? `This is a ${cls.class}.` : '')
-  if (intro) parts.push(endSentence(cleanForSpeech(intro), lang))
   const word  = STEP_WORD[lang] || STEP_WORD['en-IN']
   const steps = Array.isArray(ana?.steps) ? ana.steps : []
   steps.forEach((s, i) => {
@@ -53,8 +48,18 @@ export function buildScript(ana, cls, lang) {
   return parts.join(' ')
 }
 
-// First chunk is one short sentence (fast first sound); later chunks are
-// grouped up to ~450 chars so prosody stays natural across sentences.
+// What to do, spoken naturally — the LLM's `speech` paragraph ("first… then…
+// finally…", fully in-language) or a fallback with localised step words.
+export const stepsScript = (ana, lang) => stepsBody(ana, lang)
+
+// Full read-aloud: one-line description of the item, then the steps.
+export function buildScript(ana, cls, lang) {
+  const intro = ana?.image_desc || (lang === 'en-IN' && cls?.class ? `This is a ${cls.class}.` : '')
+  return [intro && endSentence(cleanForSpeech(intro), lang), stepsBody(ana, lang)].filter(Boolean).join(' ')
+}
+
+// First chunk is a single short sentence so the first sound comes fast; later
+// chunks are grouped up to ~450 chars so prosody stays natural.
 export function splitChunks(text) {
   const sentences = cleanForSpeech(text).split(/(?<=[.!?।॥])\s+/).filter(Boolean)
   const chunks = []
@@ -64,7 +69,7 @@ export function splitChunks(text) {
     if (!cur) cur = s
     else if ((cur + ' ' + s).length <= limit) cur += ' ' + s
     else { chunks.push(cur); cur = s }
-    if (chunks.length === 0 && cur.length >= 60) { chunks.push(cur); cur = '' }
+    if (chunks.length === 0 && cur.length >= 25) { chunks.push(cur); cur = '' }
   }
   if (cur) chunks.push(cur)
   return chunks
@@ -112,10 +117,12 @@ function getAudio(text, { lang, voice, speed, onRequest }) {
 }
 
 // ── Player ─────────────────────────────────────────────────────────────────
-let audio = null
-let token = 0
-let wake  = null                 // resolves the current "wait for end" promise
-let state = { speaking: false, id: null }
+let audio   = null
+let token   = 0
+let wake    = null               // resolves the current "wait for end" promise
+let queue   = []                 // chunk jobs still to play for the current utterance
+let running = false
+let state   = { speaking: false, id: null }
 const listeners = new Set()
 
 const el = () => (audio ||= new Audio())
@@ -133,43 +140,66 @@ function playUntilEnd(url) {
   })
 }
 
+// Fire every chunk request now (parallel); they play in order as they arrive.
+function enqueue(text, o) {
+  const jobs = splitChunks(text).map(c => getAudio(c, o))
+  jobs.forEach(j => { inUse.add(j.key); j.promise.catch(() => {}) })   // later chunks may never be awaited
+  queue.push(...jobs)
+  return jobs.length
+}
+
+async function run(my) {
+  running = true
+  let result = 'done'
+  try {
+    while (queue.length) {
+      const url = await queue.shift().promise
+      if (my !== token) return 'stopped'
+      if (url) await playUntilEnd(url)
+      if (my !== token) return 'stopped'
+    }
+  } catch {
+    result = 'error'
+    queue = []
+  } finally {
+    if (my === token) running = false
+  }
+  if (my === token) { inUse.clear(); setState({ speaking: false, id: null }) }
+  return result
+}
+
 export const player = {
   get state() { return state },
+  get token() { return token },     // identifies the utterance started by the last speak()
 
   subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn) },
 
   stop() {
     token++
+    queue = []
+    running = false
     inUse.clear()
     if (audio) { audio.pause(); audio.removeAttribute('src'); audio.load() }
     wake?.()
     if (state.speaking) setState({ speaking: false, id: null })
   },
 
-  // Resolves 'done' | 'stopped' | 'error'.
-  async speak(text, { lang = 'en-IN', voice = 'shubh', speed = 1, id = null, onRequest } = {}) {
+  // Start a new utterance. Resolves 'done' | 'stopped' | 'error'.
+  speak(text, { lang = 'en-IN', voice = 'shubh', speed = 1, id = null, onRequest } = {}) {
     this.stop()
     const my = token
-    const chunks = splitChunks(text)
-    if (!chunks.length) return 'done'
+    if (!enqueue(text, { lang, voice, speed, onRequest })) return Promise.resolve('done')
     setState({ speaking: true, id })
+    return run(my)
+  },
 
-    // Fire all requests now; play them in order as they arrive.
-    const jobs = chunks.map(c => getAudio(c, { lang, voice, speed, onRequest }))
-    jobs.forEach(j => { inUse.add(j.key); j.promise.catch(() => {}) })   // later chunks may never be awaited
-
-    let result = 'done'
-    try {
-      for (const job of jobs) {
-        const url = await job.promise
-        if (my !== token) return 'stopped'
-        if (url) await playUntilEnd(url)
-        if (my !== token) return 'stopped'
-      }
-    } catch {
-      result = 'error'
-    }
-    if (my === token) { inUse.clear(); setState({ speaking: false, id: null }) }
-    return result
+  // Continue the utterance `forToken` (e.g. steps after the quick announcement).
+  // Ignored if the user stopped it or something else started speaking since.
+  append(text, forToken, { lang = 'en-IN', voice = 'shubh', speed = 1, id = null, onRequest } = {}) {
+    if (forToken !== token) return Promise.resolve('stopped')
+    if (!enqueue(text, { lang, voice, speed, onRequest })) return Promise.resolve('done')
+    if (running) return Promise.resolve('queued')
+    setState({ speaking: true, id })
+    return run(token)
   },
 }

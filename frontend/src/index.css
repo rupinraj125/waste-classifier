@@ -39,13 +39,14 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-html {
+/* App shell: the page itself never scrolls (PC or mobile) */
+html, body, #root {
   height: 100%;
+  overflow: hidden;
   overscroll-behavior: none;
 }
 
 body {
-  min-height: 100%;
   background: var(--bg);
   color: var(--tx);
   font-family: var(--fb);
@@ -53,8 +54,6 @@ body {
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
-  padding-top: env(safe-area-inset-top);
-  padding-bottom: env(safe-area-inset-bottom);
 }
 
 /* Ambient brand glow behind everything */
@@ -90,40 +89,66 @@ select { appearance: none; -webkit-appearance: none; }
   to { transform: rotate(360deg); }
 }
 
-/* ── Layout ──────────────────────────────────────────────────── */
+/* ── Layout ────────────────────────────────────────────────────
+   Exactly one screen tall. Header and action bar are fixed in the flow;
+   only the results panel scrolls internally when a result is long. */
 .app {
-  max-width: 480px; margin: 0 auto; min-height: 100svh;
-  display: flex; flex-direction: column;
-  padding-bottom: calc(96px + env(safe-area-inset-bottom));
+  max-width: 480px; margin: 0 auto;
+  height: 100vh; height: 100dvh;
+  display: flex; flex-direction: column; overflow: hidden;
+  padding-top: env(safe-area-inset-top);
 }
-.app-main { display: flex; flex-direction: column; gap: 12px; }
-.col-capture, .col-results { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.col-results { padding: 0 16px; }
-.desktop-only { display: none !important; }
+.app > header { flex: none; }
+.app-main {
+  flex: 1; min-height: 0;
+  display: flex; flex-direction: column; gap: 10px; padding-top: 8px;
+}
+.col-capture, .col-results { display: flex; flex-direction: column; gap: 10px; min-width: 0; min-height: 0; }
+.col-capture { flex: 1 1 auto; }
+.col-results {
+  flex: 0 1 auto; padding: 0 16px 12px;
+  overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
+}
+/* Mobile, once a photo is being identified: photo shrinks, results take the space */
+.app-main.has-result .col-capture { flex: 0 0 auto; }
+.app-main.has-result .col-results { flex: 1 1 auto; }
+.app-main.has-result .photo { flex: none; height: 24vh; height: 24dvh; }
 
-/* Mobile: action bar pinned to the thumb zone */
+.drop-zone { flex: 1 1 auto; min-height: 180px; }
+.drop-zone:focus-visible { outline: 2px solid var(--acl); outline-offset: 3px; }
+.photo-frame { flex: 1 1 auto; min-height: 0; }
+.photo { flex: 1 1 auto; min-height: 160px; }
+
 .action-bar {
-  position: fixed; left: 50%; bottom: 0; transform: translateX(-50%);
-  width: 100%; max-width: 480px; z-index: 100;
-  padding: 12px 16px calc(env(safe-area-inset-bottom) + 12px);
-  background: linear-gradient(to top, var(--bg) 62%, rgba(9,9,15,0));
-  display: flex; gap: 10px;
+  flex: none; display: flex; gap: 10px;
+  padding: 10px 16px calc(env(safe-area-inset-bottom) + 12px);
+  background: var(--bg); border-top: 1px solid rgba(39,46,72,.45);
+}
+
+@media (max-width: 959px) {
+  .desktop-only { display: none !important; }
+}
+@media (max-width: 959px) and (max-height: 760px) {
+  .hide-short { display: none !important; }
+  .app-main.has-result .photo { height: 17vh; height: 17dvh; min-height: 110px; }
 }
 
 @media (min-width: 960px) {
-  .app { max-width: 1160px; padding: 0 28px 40px; }
-  .app-main {
-    display: grid; grid-template-columns: minmax(0, 460px) minmax(0, 1fr);
-    gap: 32px; align-items: start; margin-top: 8px;
-  }
-  .col-capture { position: sticky; top: 84px; }
-  .col-results { padding: 0; }
-  .action-bar {
-    position: static; transform: none; max-width: none;
-    padding: 0 16px; background: none;
-  }
-  .desktop-only { display: initial !important; }
   .mobile-only { display: none !important; }
+  .app { max-width: 1160px; padding: 0 28px; }
+  .app-main {
+    display: grid; grid-template-columns: minmax(0, 440px) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 32px; padding: 14px 0 18px;
+  }
+  .app-main.has-result .photo { flex: 1 1 auto; height: auto; }
+  .col-capture { height: 100%; }
+  .col-results { height: 100%; padding: 0 6px 0 0; }
+  .action-bar { padding: 0 16px; background: none; border: 0; }
+}
+@media (min-width: 960px) and (max-height: 820px) {
+  .hero-title { font-size: 32px !important; }
+  .hero-copy  { display: none; }
 }
 
 /* ── Buttons ─────────────────────────────────────────────────── */
@@ -163,7 +188,33 @@ select { appearance: none; -webkit-appearance: none; }
   .lift:hover { transform: translateY(-2px); border-color: var(--ln2); }
 }
 
-.drop-zone { aspect-ratio: 1 / 1; }
-.drop-zone:focus-visible { outline: 2px solid var(--acl); outline-offset: 3px; }
-@media (min-width: 960px) { .drop-zone { aspect-ratio: 4 / 5; } }
-@media (max-height: 700px) and (max-width: 959px) { .drop-zone { aspect-ratio: 5 / 4; } }
+
+/* Camera viewfinder: landscape on PC, portrait on phones */
+.cam-view { aspect-ratio: 4 / 3; max-height: 68vh; max-height: 68dvh; }
+@media (max-width: 959px) {
+  .cam-view { aspect-ratio: 3 / 4; max-height: 64vh; max-height: 64dvh; }
+}
+
+/* Header wordmark — always one line; brand gradient with a solid fallback */
+.wordmark {
+  font-family: var(--fh); font-weight: 800; font-size: 19px; letter-spacing: -.03em;
+  line-height: 1.1; white-space: nowrap; color: #e8ebf8;
+}
+.wordmark-accent { color: #22c55e; }
+@supports ((-webkit-background-clip: text) or (background-clip: text)) {
+  .wordmark-accent {
+    background: linear-gradient(90deg, #4f8ef7, #16c47f);
+    -webkit-background-clip: text; background-clip: text;
+    -webkit-text-fill-color: transparent; color: transparent;
+    padding-right: .08em;               /* don't clip the "?" overhang */
+  }
+}
+.wordmark { font-size: clamp(15px, 4.7vw, 19px); }
+@media (max-width: 400px) {
+  .lang-globe { display: none; }
+  .lang-pill  { padding: 0 10px !important; }
+}
+@media (max-width: 330px) {
+  .app > header { padding-left: 10px !important; padding-right: 10px !important; }
+  .wordmark { font-size: 14px; }
+}

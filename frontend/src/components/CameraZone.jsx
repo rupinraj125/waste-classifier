@@ -91,7 +91,7 @@ export default function CameraZone({ img64, clsData, phase, onFile, onPick }) {
 
       {/* Loaded — photo with result strip BELOW (no clipping, natural height) */}
       {img64 && (
-        <div {...dropProps} style={{
+        <div {...dropProps} className="photo-frame" style={{
           margin: '4px 16px 0',
           borderRadius: 26,
           boxShadow: binInfo ? `0 12px 40px ${binInfo.glow}` : '0 12px 40px rgba(0,0,0,.35)',
@@ -103,7 +103,7 @@ export default function CameraZone({ img64, clsData, phase, onFile, onPick }) {
           flexDirection: 'column',
         }}>
           {/* Photo — fixed 16:11 so it doesn't eat all screen */}
-          <div style={{ position: 'relative', aspectRatio: '16/11', overflow: 'hidden', background: '#000' }}>
+          <div className="photo" style={{ position: 'relative', overflow: 'hidden', background: '#000' }}>
             <img
               src={img64}
               alt="Uploaded item"
@@ -176,13 +176,15 @@ export default function CameraZone({ img64, clsData, phase, onFile, onPick }) {
                     {binInfo.label}
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4, flexWrap: 'wrap' }}>
-                    <div style={{
-                      display: 'inline-flex', alignItems: 'center', gap: 5,
-                      background: 'rgba(0,0,0,.25)', borderRadius: 999,
-                      padding: '3px 10px', fontSize: 11, fontWeight: 600, opacity: .9,
-                    }}>
-                      {Math.round(clsData.confidence * 100)}% confident
-                    </div>
+                    {clsData.is_waste !== false && (
+                      <div style={{
+                        display: 'inline-flex', alignItems: 'center', gap: 5,
+                        background: 'rgba(0,0,0,.25)', borderRadius: 999,
+                        padding: '3px 10px', fontSize: 11, fontWeight: 600, opacity: .9,
+                      }}>
+                        {Math.round(clsData.confidence * 100)}% confident
+                      </div>
+                    )}
                     {clsData.hazardous && (
                       <div style={{
                         display: 'inline-flex', alignItems: 'center', gap: 5,

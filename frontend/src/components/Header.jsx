@@ -14,15 +14,10 @@ export default function Header({ lang, onLangChange, onSettingsOpen, acColor }) 
       borderBottom: '1px solid rgba(39,46,72,.5)',
     }}>
       {/* Brand */}
-      <a href="/" aria-label="Which Bin? home" style={{ display: 'flex', alignItems: 'center', gap: 10, textDecoration: 'none', color: 'inherit' }}>
-        <Logo size={36} style={{ filter: 'drop-shadow(0 4px 14px rgba(79,142,247,.35))' }} />
+      <a href="/" aria-label="Which Bin? home" style={{ display: 'flex', alignItems: 'center', gap: 10, textDecoration: 'none', color: 'inherit', minWidth: 0 }}>
+        <Logo size={36} style={{ flex: 'none', filter: 'drop-shadow(0 4px 14px rgba(79,142,247,.35))' }} />
         <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-          <span style={{ fontFamily: 'var(--fh)', fontWeight: 800, fontSize: 19, letterSpacing: '-.03em', lineHeight: 1 }}>
-            Which <span style={{
-              background: `linear-gradient(90deg, ${acColor}, #16c47f)`,
-              WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent',
-            }}>bin?</span>
-          </span>
+          <span className="wordmark">Which <span className="wordmark-accent">bin?</span></span>
           <span className="desktop-only" style={{ fontSize: 11, color: 'var(--tx3)', fontWeight: 500, lineHeight: 1 }}>
             AI waste sorting · 11 Indian languages
           </span>
@@ -30,14 +25,14 @@ export default function Header({ lang, onLangChange, onSettingsOpen, acColor }) 
       </a>
 
       {/* Controls */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 'none' }}>
         {/* Language */}
-        <label style={{
+        <label className="lang-pill" style={{
           position: 'relative', display: 'flex', alignItems: 'center', gap: 5,
           background: 'var(--s2)', border: '1.5px solid var(--ln2)',
           borderRadius: 999, padding: '0 12px 0 14px', height: 40, cursor: 'pointer',
         }}>
-          <Globe size={12} color="var(--tx3)" />
+          <Globe size={12} color="var(--tx3)" className="lang-globe" />
           <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--tx2)' }}>
             {LANGUAGES.find(l => l.code === lang.code)?.short || 'EN'}
           </span>

@@ -8,7 +8,13 @@ const post = async (url, body) => {
   catch { return { error: `HTTP ${res.status}` } }   // e.g. HTML timeout page
 }
 
-export const classify = (image) => post('/api/classify', { image })
+export const classify = (image, lang) => post('/api/classify', { image, lang })
+
+// Wake the serverless functions while the user is still choosing a photo,
+// so the first real request doesn't pay the cold-start delay.
+export const warmUp = () => {
+  for (const fn of ['classify', 'chat', 'tts']) fetch(`/api/${fn}`, { method: 'GET' }).catch(() => {})
+}
 
 export const analyze = (label, category, bin, confidence, isWaste, lang) =>
   post('/api/chat', {

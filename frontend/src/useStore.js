@@ -23,18 +23,42 @@ function makeThumb(dataUrl) {
   })
 }
 
+// Current photo + result survive a reload (e.g. a phone discarding the tab in the
+// background). sessionStorage = this tab only, cleared when it's closed.
+const SESSION_KEY = 'wb-session'
+const loadSession = () => {
+  try {
+    const v = JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null')
+    if (!v || typeof v.img64 !== 'string' || !v.img64.startsWith('data:image/') || v.img64.length < 1000) return null
+    // A finished result comes back as-is; anything mid-flight comes back as "photo ready"
+    return v.phase === 'result' && v.clsData ? v : { img64: v.img64, phase: 'loaded' }
+  } catch { return null }
+}
+const saveSession = (v) => {
+  try {
+    if (!v) sessionStorage.removeItem(SESSION_KEY)
+    else sessionStorage.setItem(SESSION_KEY, JSON.stringify(v))
+  } catch { /* storage full — not critical */ }
+}
+
+// A history entry is only kept if it has a real label and a real thumbnail
+const validScan = (e) => e && typeof e.label === 'string' && e.label.trim() &&
+  !/^(null|none|undefined|unknown item)$/i.test(e.label.trim()) &&
+  typeof e.img64 === 'string' && e.img64.startsWith('data:image/') && e.img64.length > 200
+
 const LS = {
   get: (k, def) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : def } catch { return def } },
   set: (k, v)  => { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} },
 }
 
 export function useStore() {
-  // image
-  const [img64, setImg64]     = useState(null)
-  const [clsData, setClsData] = useState(null)
-  const [anaData, setAnaData] = useState(null)
-  const [history, setHistory] = useState([])
-  const [phase, setPhase]     = useState('idle')
+  // image + result (restored after a reload)
+  const [restored]            = useState(loadSession)
+  const [img64, setImg64]     = useState(restored?.img64 ?? null)
+  const [clsData, setClsData] = useState(restored?.clsData ?? null)
+  const [anaData, setAnaData] = useState(restored?.anaData ?? null)
+  const [history, setHistory] = useState(restored?.history ?? [])
+  const [phase, setPhase]     = useState(restored?.phase ?? 'idle')
   const [error, setError]     = useState('')
 
   // persistent settings
@@ -55,13 +79,27 @@ export function useStore() {
   const [speaking, setSpeaking] = useState(player.state.speaking)
   useEffect(() => player.subscribe(s => setSpeaking(s.speaking)), [])
 
-  // scan history (session + localStorage, max 20)
-  const [scanLog, setScanLog] = useState(() => LS.get('scanLog', []))
+  useEffect(() => {
+    if (!img64) return saveSession(null)
+    saveSession(phase === 'result'
+      ? { img64, clsData, anaData, history, phase }
+      : { img64, phase: 'loaded' })
+  }, [img64, clsData, anaData, history, phase])
+
+  // scan history (localStorage, max 20) — drop broken/empty entries from older versions
+  const [scanLog, setScanLog] = useState(() => {
+    const all = LS.get('scanLog', [])
+    const ok = Array.isArray(all) ? all.filter(validScan) : []
+    if (!Array.isArray(all) || ok.length !== all.length) LS.set('scanLog', ok)
+    return ok
+  })
 
   const addScan = useCallback(async (entry) => {
     const thumb = await makeThumb(entry.img64)
+    const item = { ...entry, img64: thumb }
+    if (!validScan(item)) return                 // never store empty/"null" scans
     setScanLog(prev => {
-      const updated = [{ ...entry, img64: thumb }, ...prev].slice(0, 20)
+      const updated = [item, ...prev.filter(p => p.ts !== item.ts)].slice(0, 20)
       LS.set('scanLog', updated)
       return updated
     })

@@ -39,6 +39,7 @@ const SPARKS = Array.from({ length: 14 }, (_, i) => {
   return { x: Math.cos(a) * d, y: Math.sin(a) * d, color: ORBS[i % 4].color, s: 3 + (i % 3) }
 })
 
+const BIN_RAMP = ['#4f8ef7', '#3aa1cf', '#25b3a4', '#16c47f']
 const TITLE = ['W', 'h', 'i', 'c', 'h', ' ', 'b', 'i', 'n', '?']
 
 export default function Splash({ onDone }) {
@@ -178,12 +179,10 @@ export default function Splash({ onDone }) {
             transition={{ delay: (reduce ? 0 : 1.0) + i * 0.045, duration: 0.5, ease: EASE }}
             style={{
               display: 'inline-block', whiteSpace: 'pre',
-              ...(i >= 6 ? {
-                background: 'linear-gradient(90deg, #4f8ef7, #7aadff, #22c55e, #4f8ef7)',
-                backgroundSize: '300% 100%',
-                WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent',
-                animation: reduce ? 'none' : 'splash-shimmer 2.2s linear infinite',
-              } : { color: '#e8ebf8' }),
+              // Solid per-letter colours (blue → green): background-clip:text on
+              // blurred/transformed spans renders invisible in Safari/iOS.
+              color: i >= 6 ? BIN_RAMP[(i - 6) % BIN_RAMP.length] : '#e8ebf8',
+              textShadow: i >= 6 ? '0 0 22px rgba(34,197,94,.25)' : 'none',
             }}
           >{ch}</motion.span>
         ))}
@@ -216,7 +215,6 @@ export default function Splash({ onDone }) {
         </div>
       )}
 
-      <style>{`@keyframes splash-shimmer { to { background-position: 300% 0 } }`}</style>
     </motion.div>
   )
 }

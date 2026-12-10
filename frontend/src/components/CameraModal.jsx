@@ -1,10 +1,11 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react'
 import { motion } from 'framer-motion'
-import { X, SwitchCamera, Upload, CameraOff } from 'lucide-react'
+import { X, SwitchCamera, Upload, CameraOff, Smartphone } from 'lucide-react'
 
 // Live camera for laptops/desktops (and any browser where the native camera
 // picker isn't available). Mobile uses the OS camera via <input capture>.
-export default function CameraModal({ onCapture, onClose, onUploadInstead }) {
+export default function CameraModal({ onCapture, onClose, onUploadInstead, onNativeCamera }) {
+  const touch = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches
   const videoRef  = useRef(null)
   const streamRef = useRef(null)
   const [devices, setDevices] = useState([])
@@ -118,14 +119,19 @@ export default function CameraModal({ onCapture, onClose, onUploadInstead }) {
       >
         {/* Top bar */}
         <div style={{ display: 'flex', alignItems: 'center', padding: '12px 14px', gap: 10 }}>
-          <span className="eyebrow" style={{ flex: 1 }}>Point at the item · Space to snap</span>
+          <span className="eyebrow" style={{ flex: 1 }}>{touch ? 'Point at the item' : 'Point at the item · Space to snap'}</span>
+          {touch && onNativeCamera && (
+            <button onClick={onNativeCamera} className="btn btn-ghost" style={{ minHeight: 40, padding: '0 12px', fontSize: 12.5, borderRadius: 12 }}>
+              <Smartphone size={15} /> Camera app
+            </button>
+          )}
           <button onClick={onClose} aria-label="Close camera" className="btn btn-ghost" style={{ minHeight: 40, width: 40, padding: 0, borderRadius: 12 }}>
             <X size={18} />
           </button>
         </div>
 
         {/* Viewfinder */}
-        <div style={{ position: 'relative', background: '#000', aspectRatio: '4 / 3', maxHeight: '68svh' }}>
+        <div className="cam-view" style={{ position: 'relative', background: '#000' }}>
           {!error && (
             <video
               ref={videoRef} playsInline muted autoPlay
@@ -142,9 +148,16 @@ export default function CameraModal({ onCapture, onClose, onUploadInstead }) {
             <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 14, padding: 28, textAlign: 'center' }}>
               <CameraOff size={34} color="var(--tx3)" />
               <p style={{ color: 'var(--tx2)', fontSize: 14, maxWidth: '38ch', lineHeight: 1.6 }}>{error}</p>
-              <button onClick={onUploadInstead} className="btn btn-primary" style={{ flex: 'none' }}>
-                <Upload size={17} /> Upload a photo
-              </button>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
+                <button onClick={onUploadInstead} className="btn btn-primary" style={{ flex: 'none' }}>
+                  <Upload size={17} /> Upload a photo
+                </button>
+                {onNativeCamera && (
+                  <button onClick={onNativeCamera} className="btn btn-ghost" style={{ flex: 'none' }}>
+                    <Smartphone size={17} /> Use camera app
+                  </button>
+                )}
+              </div>
             </div>
           )}
           {flash && <div style={{ position: 'absolute', inset: 0, background: '#fff', opacity: .7 }} />}
