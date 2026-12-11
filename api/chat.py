@@ -121,7 +121,8 @@ def _sys_analyze(label, category, bin_type, conf, lang_code, is_waste):
         "- 2 steps: simple items (paper, cardboard, food scraps, vegetable waste)\n"
         "- 3 steps: moderate items (plastic bottles, glass, clothes, shoes, metal)\n"
         "- 4 steps: hazardous/complex items ONLY (batteries, electronics, e-waste)\n"
-        "Do NOT add obvious filler steps. Every step must be a real, specific action."
+        "Do NOT add obvious filler steps. Every step must be a real, specific action.\n"
+        "KEEP IT SHORT: each step is ONE short sentence of at most 12 words."
     )
 
     return (
@@ -139,10 +140,9 @@ def _sys_analyze(label, category, bin_type, conf, lang_code, is_waste):
         "Reply ONLY as a valid JSON object — no markdown fences:\n"
         '{"image_desc":"One warm natural sentence describing this exact item",'
         '"is_waste":true,'
-        '"waste_verdict":"One sentence: exactly which bin and the most important reason",'
+        '"waste_verdict":"One short sentence (max 15 words): which bin and the key reason",'
         '"steps":["step one","step two"],'
-        '"hazard_note":"One specific urgent warning if hazardous — JSON null if safe",'
-        '"quick_tip":"One memorable line under 12 words they will actually use",'
+        '"hazard_note":"One short urgent warning (max 15 words) if hazardous — JSON null if safe",'
         '"follow_ups":["3 short questions (max 6 words each) this user might ask next about this item, '
         'in the target language"],'
         '"speech":"The steps as ONE natural spoken paragraph, joined with spoken transitions '

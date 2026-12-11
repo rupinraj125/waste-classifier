@@ -106,78 +106,7 @@ export const RECYCLABILITY = {
   other:       { score: 20, label: 'Mostly Landfill',         color: '#64748b', note: 'Check if anything can be separated out before sending to landfill.' },
 }
 
-export const CO2_STATS = {
-  plastic:     { saved: 84,   unit: 'g CO₂',   equiv: 'charging your phone twice' },
-  glass:       { saved: 315,  unit: 'g CO₂',   equiv: 'driving 2 km on a bike' },
-  metal:       { saved: 900,  unit: 'g CO₂',   equiv: 'running a fan for 5 hours' },
-  cardboard:   { saved: 170,  unit: 'g CO₂',   equiv: 'one hour of TV' },
-  paper:       { saved: 60,   unit: 'g CO₂',   equiv: 'a 10-minute hot shower' },
-  biological:  { saved: 220,  unit: 'g CO₂',   equiv: 'skipping one meat meal' },
-  vegetation:  { saved: 180,  unit: 'g CO₂',   equiv: 'two hours of LED lighting' },
-  battery:     { saved: 1200, unit: 'g CO₂',   equiv: 'driving 8 km in a car' },
-  electronics: { saved: 4000, unit: 'g CO₂',   equiv: 'a week of internet usage' },
-  clothes:     { saved: 1500, unit: 'g CO₂',   equiv: 'running AC for 2 hours' },
-  shoes:       { saved: 800,  unit: 'g CO₂',   equiv: 'a 45-min washing machine cycle' },
-  trash:       { saved: 0,    unit: 'g CO₂',   equiv: 'nothing — this goes to landfill' },
-}
 
-export const DID_YOU_KNOW = {
-  plastic: [
-    'India generates 9.4 million tonnes of plastic waste per year — but only 60% gets recycled.',
-    'A single plastic bag takes up to 1,000 years to decompose in a landfill.',
-    'Recycling one tonne of plastic saves 5,774 kWh of energy — enough to power a home for 6 months.',
-  ],
-  glass: [
-    'Glass is 100% recyclable and can be recycled endlessly without losing purity or quality.',
-    'Recycled glass melts at a lower temperature than raw materials, saving significant energy.',
-    'The glass you recycle today could be back on a shelf as a new bottle in just 30 days.',
-  ],
-  metal: [
-    'Aluminium can be recycled indefinitely — the same atoms, just melted and reshaped.',
-    'Recycling aluminium uses only 5% of the energy needed to produce new aluminium from ore.',
-    'Steel is the most recycled material on earth — over 80% of steel in circulation is recycled.',
-  ],
-  cardboard: [
-    'One tonne of recycled cardboard saves 17 trees and 7,000 litres of water.',
-    'Most Indian kirana stores and offices generate enough cardboard for profitable recycling.',
-    'Wet or greasy cardboard cannot be recycled — always keep it dry.',
-  ],
-  paper: [
-    'The average Indian office worker uses about 10,000 sheets of paper per year.',
-    'Recycling one tonne of paper saves 17 trees, 26,000 litres of water and 4,000 kWh of energy.',
-    'Paper can only be recycled 5–7 times before the fibres become too short to use.',
-  ],
-  biological: [
-    'Food waste in Indian landfills produces methane — a greenhouse gas 25x more potent than CO₂.',
-    'Composting your kitchen waste can reduce your household carbon footprint by up to 10%.',
-    'India wastes 67 million tonnes of food annually — the largest source of avoidable emissions.',
-  ],
-  battery: [
-    'One AA battery can contaminate 400 litres of groundwater if improperly disposed.',
-    'Battery fires in waste trucks are increasing — lithium batteries cause 65% of recycling facility fires.',
-    'India generates 500,000 tonnes of e-waste per year, much of it from batteries.',
-  ],
-  electronics: [
-    'A single smartphone contains over 60 different elements, including gold, silver, and rare earth metals.',
-    'Only 20% of global e-waste is formally recycled — the rest ends up in landfills or informal sectors.',
-    'Recovering gold from e-waste yields 10x more gold per tonne than from a gold mine.',
-  ],
-  clothes: [
-    'The fashion industry is responsible for 10% of global carbon emissions — more than aviation and shipping combined.',
-    'It takes 2,700 litres of water to make one cotton T-shirt — the same amount one person drinks in 2.5 years.',
-    'India is the world\'s second largest textile producer, and textile waste is a growing crisis.',
-  ],
-  vegetation: [
-    'Garden waste is rich in nitrogen and carbon — perfect ingredients for compost.',
-    'Composting garden waste instead of landfilling it reduces methane emissions significantly.',
-    'A healthy compost pile can turn garden waste into usable soil amendment in 2–3 months.',
-  ],
-  trash: [
-    'General waste in landfills produces leachate — a toxic liquid that can contaminate groundwater.',
-    'Indian landfills are overflowing — Mumbai\'s Deonar dump is as tall as a 17-storey building.',
-    'Before sending something to general waste, ask: can any part of this be separated for recycling?',
-  ],
-}
 
 export const CITIES = [
   { id: 'mumbai',    name: 'Mumbai',    state: 'Maharashtra', dryDay: 'Monday & Thursday',    wetDay: 'Daily',       authority: 'BMC',   hotline: '1916' },

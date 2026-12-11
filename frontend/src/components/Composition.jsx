@@ -1,5 +1,6 @@
-import React from 'react'
+import React, { useState } from 'react'
 import { motion } from 'framer-motion'
+import { RECYCLABILITY } from '../constants.js'
 
 // Typical make-up of each kind of item (approx. % by weight) — and, for every
 // part, what it is and what happens to it. English + Tamil.
@@ -75,21 +76,29 @@ const ALIAS = {
   biological: 'wet', food: 'wet', compost: 'wet', organic: 'wet',
   clothes: 'textile', trash: 'mixed', other: 'mixed', landfill: 'mixed',
 }
+const REC_ALIAS = {
+  wet: 'biological', food: 'biological', compost: 'biological', organic: 'biological',
+  textile: 'clothes', ewaste: 'electronics', 'e-waste': 'electronics', mixed: 'trash', landfill: 'trash', furniture: 'other',
+}
 const TITLE = {
-  en: ['What it’s made of', 'Typical make-up by weight (approx.) — and what happens to each part'],
-  ta: ['இது எதனால் ஆனது', 'எடையின் அடிப்படையில் தோராயமான கலவை — ஒவ்வொரு பகுதிக்கும் என்ன ஆகிறது'],
+  en: ['What it’s made of', 'recyclable', 'Tap a part'],
+  ta: ['இது எதனால் ஆனது', 'மறுசுழற்சி', 'விவரத்துக்குத் தட்டவும்'],
 }
 
 export default function Composition({ category, lang }) {
+  const [open, setOpen] = useState(-1)
   const c = String(category || '').toLowerCase()
   const parts = MAKEUP[c] || MAKEUP[ALIAS[c]] || MAKEUP.mixed
+  const rec = RECYCLABILITY[c] || RECYCLABILITY[REC_ALIAS[c]] || RECYCLABILITY.trash
   const ta = lang === 'ta-IN'
-  const [title, sub] = TITLE[ta ? 'ta' : 'en']
+  const [title, recLabel, hint] = TITLE[ta ? 'ta' : 'en']
 
   return (
     <section className="card comp" lang={ta ? 'ta' : 'en'}>
-      <div className="comp-title">{title}</div>
-      <div className="comp-sub">{sub}</div>
+      <div className="comp-head">
+        <span className="comp-title">{title}</span>
+        <span className="comp-rec" style={{ color: rec.color }}>{rec.score}% {recLabel}</span>
+      </div>
 
       <div className="comp-bar" role="img" aria-label={parts.map(p => `${ta ? p[4] : p[2]} ${p[0]}%`).join(', ')}>
         {parts.map((p, i) => (
@@ -99,17 +108,17 @@ export default function Composition({ category, lang }) {
         ))}
       </div>
 
-      <ul className="comp-list">
+      <div className="comp-legend">
         {parts.map((p, i) => (
-          <li key={i}>
+          <button key={i} className={open === i ? 'on' : ''} onClick={() => setOpen(open === i ? -1 : i)} aria-expanded={open === i}>
             <span className="comp-dot" style={{ background: p[1] }} />
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div className="comp-row"><b>{ta ? p[4] : p[2]}</b><span>{p[0]}%</span></div>
-              <div className="comp-note">{ta ? p[5] : p[3]}</div>
-            </div>
-          </li>
+            {ta ? p[4] : p[2]} <b>{p[0]}%</b>
+          </button>
         ))}
-      </ul>
+      </div>
+      {open >= 0
+        ? <p className="comp-note">{ta ? parts[open][5] : parts[open][3]}</p>
+        : <p className="comp-hint">{hint}</p>}
     </section>
   )
 }

@@ -317,51 +317,55 @@ select { appearance: none; -webkit-appearance: none; }
   .ana-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: start; gap: 14px; }
 }
 
-/* Tamil Nadu recycling journey */
-.journey { padding: 14px 14px 12px; display: flex; flex-direction: column; gap: 12px; }
-.journey-head { display: flex; align-items: center; gap: 9px; }
-.journey-pin { width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; flex: none;
-  color: var(--jc); background: color-mix(in srgb, var(--jc) 14%, transparent); border: 1px solid color-mix(in srgb, var(--jc) 35%, transparent); }
-.journey-title { flex: 1; font-size: 14px; font-weight: 700; color: var(--tx); line-height: 1.35; margin: 0; }
+/* After the bin — compact flow */
+.journey { padding: 13px 14px; display: flex; flex-direction: column; gap: 10px; }
+.journey-head { display: flex; align-items: center; gap: 8px; }
+.journey-title { flex: 1; min-width: 0; font-size: 14px; font-weight: 700; color: var(--tx); line-height: 1.35; margin: 0; }
+.comp-hint { font-size: 11px; color: var(--tx3); }
 .journey-listen { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; flex: none;
-  color: var(--tx2); background: var(--s3); border: 1px solid var(--ln2); }
+  background: var(--s3); border: 1px solid var(--ln2); color: var(--jc); transition: color .15s, border-color .15s; }
 .journey-listen:hover { color: var(--tx); border-color: var(--jc); }
-.journey-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-.journey-step { position: relative; display: flex; gap: 11px; padding-bottom: 12px; }
-.journey-step:last-child { padding-bottom: 0; }
-.journey-step:not(:last-child)::before {   /* connecting line */
-  content: ''; position: absolute; left: 15px; top: 32px; bottom: 2px; width: 2px; border-radius: 2px;
-  background: linear-gradient(var(--jc), transparent); opacity: .45;
-}
-.journey-dot { width: 32px; height: 32px; border-radius: 50%; flex: none; display: grid; place-items: center; font-size: 15px;
-  background: var(--s3); border: 1.5px solid color-mix(in srgb, var(--jc) 45%, var(--ln2)); }
-.journey-step-title { font-size: 13px; font-weight: 700; color: var(--tx); margin: 5px 0 2px; }
-.journey-step-text { font-size: 12.8px; color: var(--tx2); line-height: 1.55; }
-.journey-fact { font-size: 12.5px; line-height: 1.55; color: var(--tx2); padding: 10px 12px; border-radius: 12px;
-  background: color-mix(in srgb, var(--jc) 8%, var(--s2)); border: 1px dashed color-mix(in srgb, var(--jc) 35%, transparent); }
-.journey-fact-label { display: block; font-size: 10px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--jc); margin-bottom: 3px; }
+.flow { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; row-gap: 6px; }
+.flow li { display: flex; align-items: center; }
+.flow-step { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 5px 11px 5px 6px; border-radius: 999px;
+  background: var(--s2); border: 1px solid var(--ln2); font-size: 12.5px; font-weight: 600; color: var(--tx2); transition: border-color .15s, color .15s, background .15s; }
+.flow-step:hover, .flow-step.on { border-color: var(--jc); color: var(--tx); }
+.flow-step.on { background: color-mix(in srgb, var(--jc) 14%, var(--s2)); }
+.flow-icon { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--s3); font-size: 13px; }
+.flow-arrow { color: var(--tx3); margin: 0 2px; flex: none; }
+.flow-detail, .comp-note { margin: 0; font-size: 12.8px; line-height: 1.55; color: var(--tx2); padding: 9px 11px; border-radius: 11px; background: var(--s2); border: 1px solid var(--ln); }
+.comp-hint { margin: 0; }
 
-.spin { animation: spin 1s linear infinite; }
-@keyframes spin { to { transform: rotate(360deg); } }
-
-/* Government-process / journey tabs */
-.journey-tabs { display: flex; gap: 4px; padding: 3px; border-radius: 11px; background: var(--s2); border: 1px solid var(--ln); }
-.journey-tabs button { flex: 1; padding: 7px 6px; border-radius: 8px; font-size: 12px; font-weight: 600; color: var(--tx3); transition: background .15s, color .15s; }
-.journey-tabs button.on { background: var(--s3); color: var(--tx); box-shadow: inset 0 0 0 1px var(--ln2); }
-.journey-steps.gov .journey-step:not(:last-child)::before { opacity: .25; }
-
-/* What it's made of */
-.comp { padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+/* What it's made of — compact */
+.comp { padding: 13px 14px; display: flex; flex-direction: column; gap: 9px; }
+.comp-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .comp-title { font-size: 14px; font-weight: 700; color: var(--tx); }
-.comp-sub { font-size: 11.5px; color: var(--tx3); line-height: 1.45; margin-top: -4px; }
-.comp-bar { display: flex; height: 12px; border-radius: 999px; overflow: hidden; background: var(--s4); gap: 2px; margin: 4px 0 2px; }
+.comp-rec { font-size: 12px; font-weight: 700; white-space: nowrap; }
+.comp-bar { display: flex; height: 10px; border-radius: 999px; overflow: hidden; background: var(--s4); gap: 2px; }
 .comp-bar span { display: block; height: 100%; }
-.comp-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 9px; }
-.comp-list li { display: flex; gap: 10px; align-items: flex-start; }
-.comp-dot { width: 10px; height: 10px; border-radius: 3px; margin-top: 5px; flex: none; }
-.comp-row { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--tx); }
-.comp-row span { font-weight: 700; color: var(--tx2); font-variant-numeric: tabular-nums; }
-.comp-note { font-size: 12.3px; color: var(--tx3); line-height: 1.5; margin-top: 1px; }
+.comp-legend { display: flex; flex-wrap: wrap; gap: 6px; }
+.comp-legend button { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 10px; border-radius: 999px;
+  background: var(--s2); border: 1px solid var(--ln2); font-size: 12px; color: var(--tx2); transition: border-color .15s, color .15s; }
+.comp-legend button b { color: var(--tx); font-variant-numeric: tabular-nums; }
+.comp-legend button:hover, .comp-legend button.on { border-color: var(--tx3); color: var(--tx); }
+.comp-dot { width: 9px; height: 9px; border-radius: 3px; flex: none; }
+
+/* Who handles it in Tamil Nadu */
+.auth { padding: 13px 14px; display: flex; flex-direction: column; gap: 10px; }
+.auth-title { margin: 0; font-size: 14px; font-weight: 700; color: var(--tx); }
+.auth-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.auth-row { display: flex; gap: 11px; align-items: flex-start; }
+.auth-logo { width: 44px; height: 44px; flex: none; border-radius: 11px; background: #fff; display: grid; place-items: center; overflow: hidden; font-size: 20px; }
+.auth-logo img { max-width: 86%; max-height: 86%; object-fit: contain; display: block; }
+.auth-logo.wide { width: 96px; }
+.auth-logo.wide img { max-width: 92%; }
+.auth-logo:not(:has(img)) { background: var(--s3); border: 1px solid var(--ln2); }
+.auth-body { flex: 1; min-width: 0; }
+.auth-name { font-size: 12.5px; font-weight: 700; color: var(--tx); }
+.auth-text { font-size: 12.5px; color: var(--tx2); line-height: 1.5; margin-top: 1px; }
+.auth-days { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 4px; font-size: 11.5px; color: var(--tx3); }
+.auth-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding-top: 9px; border-top: 1px solid var(--ln); font-size: 12px; color: var(--tx3); }
+.auth-foot a { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; color: var(--acl); }
 
 /* Follow-up chat */
 .chat { padding: 0; overflow: hidden; display: flex; flex-direction: column; }

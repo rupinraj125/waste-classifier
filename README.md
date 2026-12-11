@@ -44,7 +44,7 @@
 | 12 | **Host on Vercel** | Put the website on the internet. | Every push to GitHub goes live automatically. |
 | 13 | **Test with real images** | Try real photos from real phones. | I found 11 classes weren't enough (a laptop looked like "paper"), so I added Groq vision to name *any* item. |
 | 14 | **Handle edge cases** | Plan for unusual situations. | Unsure → shows alternatives · a face, pet or screenshot → “not waste”, retake · huge/transparent images → resized safely · page reloads → photo and result are restored · AI busy → Gemini, then my own model · camera blocked → upload. |
-| 15 | **Continuous development** | Keep improving after launch. | I added multilingual chat, PC webcam support, faster and more natural voice, a new UI, a language picker, how waste is recycled in Tamil Nadu (and the government process), a smarter follow-up chat, live API limits in Settings, and an installable app. |
+| 15 | **Continuous development** | Keep improving after launch. | I added multilingual chat, PC webcam support, faster and more natural voice, a new UI, a language picker, how waste is recycled in Tamil Nadu and who handles it (local body, CTCL, TNPCB), a smarter follow-up chat, live API limits in Settings, and an installable app. |
 
 ## How the pieces work together
 
@@ -68,6 +68,14 @@ The app also shows (and reads aloud, in English or Tamil) what happens to the it
 | 🟢 **Wet** | Collected daily → Micro Composting Centres turn it into compost in about 30–45 days (Chennai also makes biogas) → back to parks and farms. |
 | 🔴 **Hazardous** | Batteries go back to the shop; e-waste goes to TNPCB-authorised recyclers who recover metals. Whatever's left goes to the secure facility at Gummidipoondi. |
 | ⚫ **General** | Ends up at dumpsites like Kodungaiyur and Perungudi, which are now being bio-mined to reclaim the land. |
+
+It also shows **who handles it in Tamil Nadu**, with each body's role for that type of item:
+
+| Body | Role |
+|---|---|
+| 🏛️ **Your local body** (e.g. Greater Chennai Corporation) | Collects it: wet waste daily, dry waste on fixed days. Shows your pickup days and the complaint line (1913 in Chennai). |
+| <img src="public/logos/thooimai-ctcl.png" alt="Thooimai Mission / CTCL" height="22" /> **Thooimai Mission · Clean Tamil Nadu Company Ltd (CTCL)** | Leads the state's Zero Waste to Landfill mission and empanels recyclers, scrap dealers and processors. |
+| <img src="public/logos/tnpcb.png" alt="TNPCB" height="22" /> **Tamil Nadu Pollution Control Board (TNPCB)** | Authorises and inspects recyclers and processing sites, enforces the single-use plastic ban, and monitors dumpsites and the Gummidipoondi hazardous-waste site. |
 
 ## Tech stack
 

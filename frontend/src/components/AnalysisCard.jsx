@@ -1,12 +1,15 @@
 import React from 'react'
 import { motion } from 'framer-motion'
-import { Volume2, Square, Eye, AlertTriangle, Lightbulb } from 'lucide-react'
-import { BIN_INFO, PROV_LABEL } from '../constants.js'
-import RecyclabilityScore from './RecyclabilityScore.jsx'
-import DidYouKnow         from './DidYouKnow.jsx'
-import CityCard           from './CityCard.jsx'
+import { Volume2, Square, AlertTriangle } from 'lucide-react'
+import { BIN_INFO } from '../constants.js'
+import Authorities        from './Authorities.jsx'
 import RecycleJourney     from './RecycleJourney.jsx'
 import Composition        from './Composition.jsx'
+
+const TA = {
+  bins: { recycle: 'மறுசுழற்சி தொட்டி', compost: 'ஈரக் கழிவு தொட்டி', hazardous: 'அபாயகரக் கழிவு', landfill: 'பொதுக் கழிவு' },
+  notWaste: '✓ கழிவு அல்ல', todo: 'என்ன செய்ய வேண்டும்', read: 'படிகளைக் கேளுங்கள்', stop: 'நிறுத்து',
+}
 
 const haptic = (pattern) => { try { navigator.vibrate?.(pattern) } catch {} }
 
@@ -17,6 +20,7 @@ export default function AnalysisCard({ ana, cls, speaking, speakingId, onReadAlo
   const steps       = Array.isArray(ana.steps) ? ana.steps : []
   const isWaste     = ana.is_waste !== false
   const category    = cls.category || cls.class
+  const ta          = lang === 'ta-IN'
 
   const chipStyle = {
     display: 'inline-flex', alignItems: 'center', gap: 5,
@@ -43,35 +47,15 @@ export default function AnalysisCard({ ana, cls, speaking, speakingId, onReadAlo
       <motion.div variants={item} className="ana-main"
         style={{ background: 'var(--s1)', border: '1px solid var(--ln)', borderRadius: 20, overflow: 'hidden' }}
       >
-        {/* Provider row */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 7, padding: '9px 14px', borderBottom: '1px solid var(--ln)', background: 'var(--s2)' }}>
-          <div style={{ width: 6, height: 6, borderRadius: '50%', background: binInfo.color, boxShadow: `0 0 8px ${binInfo.glow}`, flexShrink: 0 }} />
-          <span style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.07em', color: 'var(--tx3)' }}>Identified by</span>
-          <span style={{ fontSize: 10.5, fontWeight: 700, color: binInfo.color, marginLeft: 'auto' }}>
-            {PROV_LABEL[ana.provider] || ana.provider || 'Groq'}
-          </span>
-        </div>
-
-        {/* About this item */}
-        <div style={{ padding: '14px 14px 0', display: 'flex', gap: 10, alignItems: 'flex-start' }}>
-          <div style={{ width: 30, height: 30, borderRadius: 8, flexShrink: 0, background: `${binInfo.color}1a`, border: `1px solid ${binInfo.color}44`, display: 'grid', placeItems: 'center', marginTop: 1 }}>
-            <Eye size={15} color={binInfo.color} />
-          </div>
-          <div>
-            <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.07em', color: 'var(--tx3)', marginBottom: 3 }}>About this item</div>
-            <div style={{ fontSize: 13.5, color: 'var(--tx)', lineHeight: 1.55 }}>{ana.image_desc || `${cls.class} item`}</div>
-          </div>
-        </div>
-
         {/* Verdict */}
-        <div style={{ padding: '11px 14px 0', display: 'flex', alignItems: 'flex-start', gap: 8, flexWrap: 'wrap' }}>
-          <div style={chipStyle}>{isWaste ? `${binInfo.emoji} ${binInfo.label}` : '✓ Not waste'}</div>
+        <div style={{ padding: '14px 14px 0', display: 'flex', alignItems: 'flex-start', gap: 8, flexWrap: 'wrap' }}>
+          <div style={chipStyle}>{isWaste ? `${binInfo.emoji} ${(ta && TA.bins[cls.bin?.type]) || binInfo.label}` : (ta ? TA.notWaste : '✓ Not waste')}</div>
           <div style={{ fontSize: 13, color: 'var(--tx2)', lineHeight: 1.5, flex: '1 1 100%' }}>{ana.waste_verdict}</div>
         </div>
 
         {/* Steps */}
         <div style={{ padding: '14px 14px 6px' }}>
-          <span style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.08em', color: 'var(--tx3)' }}>What to do with it</span>
+          <span style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.08em', color: 'var(--tx3)' }}>{ta ? TA.todo : 'What to do with it'}</span>
         </div>
         <div style={{ padding: '0 14px', display: 'flex', flexDirection: 'column', gap: 9 }}>
           {steps.map((s, i) => (
@@ -98,14 +82,6 @@ export default function AnalysisCard({ ana, cls, speaking, speakingId, onReadAlo
           </div>
         )}
 
-        {/* Quick tip */}
-        {ana.quick_tip && (
-          <div style={{ margin: '9px 14px 0', padding: '10px 12px', borderRadius: 12, background: `${binInfo.color}1a`, border: `1px solid ${binInfo.color}44`, display: 'flex', gap: 9, alignItems: 'flex-start' }}>
-            <Lightbulb size={15} color={binInfo.color} style={{ flexShrink: 0, marginTop: 2 }} />
-            <div style={{ fontSize: 13, color: 'var(--tx2)', lineHeight: 1.5 }}>{ana.quick_tip}</div>
-          </div>
-        )}
-
         {/* Read aloud button (phones: it lives in the bottom bar instead) */}
         <div className="desktop-only" style={{ padding: '14px 14px 14px', display: 'flex', gap: 8 }}>
           {!speaking ? (
@@ -119,7 +95,7 @@ export default function AnalysisCard({ ana, cls, speaking, speakingId, onReadAlo
                 opacity: steps.length === 0 ? .38 : 1, cursor: steps.length === 0 ? 'default' : 'pointer',
               }}
             >
-              <Volume2 size={15} /> Read steps aloud
+              <Volume2 size={15} /> {ta ? TA.read : 'Read steps aloud'}
             </button>
           ) : (
             <button
@@ -130,7 +106,7 @@ export default function AnalysisCard({ ana, cls, speaking, speakingId, onReadAlo
                 borderRadius: 12, padding: '11px 14px', fontSize: 13.5, fontWeight: 600, color: '#fca5a5',
               }}
             >
-              <Square size={15} /> Stop reading
+              <Square size={15} /> {ta ? TA.stop : 'Stop reading'}
             </button>
           )}
         </div>
@@ -139,7 +115,7 @@ export default function AnalysisCard({ ana, cls, speaking, speakingId, onReadAlo
       {chat && <motion.div variants={item}>{chat}</motion.div>}
       </div>
 
-      {/* ── Side: what happens next + facts ──────────────────── */}
+      {/* ── Side: after the bin, who handles it, what it's made of ── */}
       <div className="ana-side">
       {isWaste && (
         <motion.div variants={item}>
@@ -148,27 +124,18 @@ export default function AnalysisCard({ ana, cls, speaking, speakingId, onReadAlo
         </motion.div>
       )}
 
-      {/* ── Recyclability score ─────────────────────────────── */}
-      <motion.div variants={item}>
-        <RecyclabilityScore category={category} acColor={binInfo.color} />
-      </motion.div>
-
-      {/* ── Waste composition ───────────────────────────────── */}
-      <motion.div variants={item}>
-        <Composition category={category} lang={lang} />
-      </motion.div>
-
-      {/* ── City collection info ─────────────────────────────── */}
-      {city && city.id !== 'other' && (
+      {isWaste && (
         <motion.div variants={item}>
-          <CityCard city={city} acColor={binInfo.color} />
+          <Authorities binType={cls.bin?.type} category={category} lang={lang} city={city} />
         </motion.div>
       )}
 
-      {/* ── Did you know ─────────────────────────────────────── */}
-      <motion.div variants={item}>
-        <DidYouKnow category={category} acColor={binInfo.color} />
-      </motion.div>
+      {/* ── Waste composition ───────────────────────────────── */}
+      {isWaste && (
+        <motion.div variants={item}>
+          <Composition category={category} lang={lang} />
+        </motion.div>
+      )}
       </div>
     </motion.div>
   )
