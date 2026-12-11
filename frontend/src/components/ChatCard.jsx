@@ -1,145 +1,116 @@
 import React, { useRef, useEffect, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Send, Volume2 } from 'lucide-react'
+import { Send, Volume2, RotateCcw, MessageCircle } from 'lucide-react'
 import { PROV_LABEL } from '../constants.js'
 import Dots from './Dots.jsx'
 
-const SUGGESTIONS = ['How do I clean it?', 'Can it be reused?', 'What if it’s dirty?']
+// Used only if the analysis didn't return its own follow-up questions
+const STARTERS = {
+  'en-IN': ['How do I clean it?', 'Can it be reused?', 'Where do I drop it off?'],
+  'ta-IN': ['இதை எப்படி சுத்தம் செய்வது?', 'மீண்டும் பயன்படுத்தலாமா?', 'எங்கே கொடுப்பது?'],
+  'hi-IN': ['इसे कैसे साफ़ करें?', 'क्या इसे दोबारा इस्तेमाल कर सकते हैं?', 'इसे कहाँ दें?'],
+}
+const PLACEHOLDER = {
+  'en-IN': 'Ask anything about this item…',
+  'ta-IN': 'இந்தப் பொருள் பற்றி கேளுங்கள்…',
+  'hi-IN': 'इस चीज़ के बारे में पूछें…',
+}
 
-function Bubble({ msg, onListen }) {
-  const isMe = msg.role === 'user'
+function Chips({ items, onPick, disabled }) {
+  if (!items?.length) return null
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 8, scale: .97 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      style={{ display: 'flex', flexDirection: 'column', alignItems: isMe ? 'flex-end' : 'flex-start', gap: 4, maxWidth: '86%', alignSelf: isMe ? 'flex-end' : 'flex-start' }}
-    >
-      <div style={{
-        padding: '10px 13px', fontSize: 13.5, lineHeight: 1.6,
-        wordBreak: 'break-word', whiteSpace: 'pre-wrap',
-        borderRadius: 16,
-        ...(isMe
-          ? { background: 'linear-gradient(135deg, var(--ac), var(--acl))', color: '#fff', borderBottomRightRadius: 4 }
-          : { background: 'var(--s3)', border: '1px solid var(--ln2)', borderBottomLeftRadius: 4, color: 'var(--tx)' })
-      }}>
-        {msg.content}
-      </div>
-      {!isMe && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-          <button
-            onClick={() => onListen(msg.content)}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: 'var(--ac)', fontSize: 11, fontWeight: 600, padding: '1px 0' }}
-          >
-            <Volume2 size={12} /> Listen
-          </button>
-          {msg.provider && PROV_LABEL[msg.provider] && (
-            <span style={{ fontSize: 9, fontWeight: 700, letterSpacing: '.06em', textTransform: 'uppercase', color: 'var(--tx3)', background: 'var(--s4)', borderRadius: 4, padding: '2px 5px' }}>
-              {PROV_LABEL[msg.provider]}
-            </span>
+    <div className="chat-chips">
+      {items.map(q => (
+        <button key={q} className="chat-chip" onClick={() => onPick(q)} disabled={disabled}>{q}</button>
+      ))}
+    </div>
+  )
+}
+
+function Bubble({ msg, onListen, onRetry }) {
+  const me = msg.role === 'user'
+  return (
+    <motion.div initial={{ opacity: 0, y: 8, scale: .97 }} animate={{ opacity: 1, y: 0, scale: 1 }}
+      className={`chat-msg ${me ? 'me' : 'bot'}`}>
+      <div className={`chat-bubble${msg.failed ? ' failed' : ''}`}>{msg.content}</div>
+      {!me && (
+        <div className="chat-meta">
+          {msg.failed ? (
+            <button onClick={() => onRetry(msg.retry)} className="chat-act"><RotateCcw size={12} /> Try again</button>
+          ) : (
+            <button onClick={() => onListen(msg.content)} className="chat-act"><Volume2 size={12} /> Listen</button>
           )}
+          {msg.provider && PROV_LABEL[msg.provider] && <span className="chat-prov">{PROV_LABEL[msg.provider]}</span>}
         </div>
       )}
     </motion.div>
   )
 }
 
-export default function ChatCard({ history, loading, onSend, onListen }) {
+// Follow-up chat about the scanned item. Answers know the steps already shown,
+// arrive in the chosen language, are read aloud, and suggest what to ask next.
+export default function ChatCard({ history, loading, starters, lang = 'en-IN', onSend, onListen }) {
   const [input, setInput] = useState('')
-  const threadRef = useRef(null)
+  const endRef = useRef(null)
 
   useEffect(() => {
-    threadRef.current?.lastElementChild?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
-  }, [history, loading])
+    if (history.length || loading) endRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+  }, [history.length, loading])
 
-  const handleSend = () => {
-    const t = input.trim()
-    if (!t) return
+  const send = (text, opts) => {
+    const t = String(text || '').trim()
+    if (!t || loading) return
     setInput('')
-    onSend(t)
+    onSend(t, opts)
   }
 
+  const last    = history[history.length - 1]
+  const asked   = new Set(history.filter(m => m.role === 'user').map(m => m.content))
+  const opening = (starters?.length ? starters : STARTERS[lang] || STARTERS['en-IN']).filter(q => !asked.has(q))
+  const chips = history.length === 0
+    ? opening
+    : (!loading && last?.role === 'assistant' && !last.failed ? (last.next?.length ? last.next : opening) : null)
+
   return (
-    <div style={{ background: 'var(--s1)', border: '1px solid var(--ln)', borderRadius: 20, overflow: 'hidden' }}>
-      {/* Header */}
-      <div style={{
-        display: 'flex', alignItems: 'center', gap: 8,
-        padding: '10px 14px', borderBottom: '1px solid var(--ln)',
-        background: 'var(--s2)', borderRadius: '20px 20px 0 0',
-      }}>
-        <div style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--ac)', boxShadow: '0 0 6px var(--acg)' }} />
-        <span style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.07em', color: 'var(--tx3)' }}>Ask a follow-up</span>
+    <div className="chat card">
+      <div className="chat-head">
+        <MessageCircle size={14} color="var(--ac)" />
+        <span>Ask a follow-up</span>
+        <span className="chat-head-hint">answers in your language</span>
       </div>
 
-      {/* Suggestions when the thread is empty */}
-      {history.length === 0 && !loading && (
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7, padding: '12px 12px 2px' }}>
-          {SUGGESTIONS.map(q => (
-            <button key={q} onClick={() => onSend(q)}
-              style={{ fontSize: 12.5, padding: '7px 12px', borderRadius: 999, background: 'var(--s3)', border: '1px solid var(--ln2)', color: 'var(--tx2)', minHeight: 34 }}>
-              {q}
-            </button>
-          ))}
+      {(history.length > 0 || loading) && (
+        <div className="chat-thread">
+          <AnimatePresence initial={false}>
+            {history.map((m, i) => (
+              <Bubble key={i} msg={m} onListen={onListen} onRetry={(t) => send(t, { retry: true })} />
+            ))}
+          </AnimatePresence>
+          {loading && (
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="chat-msg bot">
+              <div className="chat-bubble"><Dots /></div>
+            </motion.div>
+          )}
         </div>
       )}
 
-      {/* Thread */}
-      <div ref={threadRef} style={{ display: history.length || loading ? 'flex' : 'none', flexDirection: 'column', gap: 9, padding: '12px 12px 10px' }}>
-        <AnimatePresence>
-          {history.map((msg, i) => (
-            <Bubble key={i} msg={msg} onListen={onListen} />
-          ))}
-        </AnimatePresence>
-        {loading && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-            style={{
-              alignSelf: 'flex-start', padding: '10px 13px',
-              background: 'var(--s3)', border: '1px solid var(--ln2)',
-              borderRadius: 16, borderBottomLeftRadius: 4,
-            }}
-          >
-            <Dots />
-          </motion.div>
-        )}
-      </div>
+      <Chips items={chips} onPick={(q) => send(q)} disabled={loading} />
+      <div ref={endRef} />
 
-      {/* Composer */}
-      <div style={{
-        display: 'flex', gap: 8, padding: '10px 12px 12px',
-        borderTop: '1px solid var(--ln)', background: 'var(--s1)',
-        borderRadius: '0 0 20px 20px',
-      }}>
+      <form className="chat-composer" onSubmit={(e) => { e.preventDefault(); send(input) }}>
         <input
           value={input}
           onChange={e => setInput(e.target.value)}
-          onKeyDown={e => e.key === 'Enter' && !e.nativeEvent.isComposing && handleSend()}
           enterKeyHint="send"
+          maxLength={300}
           aria-label="Ask a follow-up question"
-          placeholder="e.g. Can I leave the cap on?"
+          placeholder={PLACEHOLDER[lang] || PLACEHOLDER['en-IN']}
           autoComplete="off"
-          style={{
-            flex: 1, background: 'var(--s3)', border: '1.5px solid var(--ln2)',
-            borderRadius: 12, padding: '11px 13px', fontSize: 16, color: 'var(--tx)', minWidth: 0,
-            outline: 'none', transition: 'border-color .2s',
-          }}
-          onFocus={e => e.target.style.borderColor = 'var(--ac)'}
-          onBlur={e => e.target.style.borderColor = 'var(--ln2)'}
         />
-        <button
-          onClick={handleSend}
-          style={{
-            width: 46, height: 46, borderRadius: 12, flexShrink: 0,
-            background: 'linear-gradient(135deg, var(--ac), var(--acl))',
-            color: '#fff', display: 'grid', placeItems: 'center',
-            boxShadow: '0 4px 14px var(--acg)',
-            transition: 'opacity .15s, transform .1s',
-          }}
-          onMouseDown={e => e.currentTarget.style.transform = 'scale(.92)'}
-          onMouseUp={e => e.currentTarget.style.transform = 'scale(1)'}
-          aria-label="Send"
-        >
+        <button type="submit" disabled={!input.trim() || loading} aria-label="Send">
           <Send size={17} />
         </button>
-      </div>
+      </form>
     </div>
   )
 }

@@ -129,15 +129,89 @@ const JOURNEYS = {
         ta: ['💡', 'குறைவாக உருவாக்குங்கள்', 'நீங்கள் மறுசுழற்சி அல்லது உரமாக்கும் ஒவ்வொரு பொருளும் குப்பைமேட்டுக்குச் செல்லும் ஒரு பொருள் குறைவு.'] },
     ],
     fact: {
-      en: 'India’s Solid Waste Management Rules, 2016 say every home must separate waste into wet, dry and domestic hazardous — exactly what this app teaches.',
-      ta: 'இந்தியாவின் திடக்கழிவு மேலாண்மை விதிகள், 2016-இன் படி ஒவ்வொரு வீடும் கழிவை ஈரம், உலர், வீட்டு அபாயகரம் எனப் பிரிக்க வேண்டும் — இந்த ஆப் கற்றுத் தருவதும் அதுதான்.',
+      en: 'India’s Solid Waste Management Rules say every home must separate waste into wet, dry and domestic hazardous — exactly what this app teaches.',
+      ta: 'இந்தியாவின் திடக்கழிவு மேலாண்மை விதிகளின்படி ஒவ்வொரு வீடும் கழிவை ஈரம், உலர், வீட்டு அபாயகரம் எனப் பிரிக்க வேண்டும் — இந்த ஆப் கற்றுத் தருவதும் அதுதான்.',
     },
   },
 }
 
+// ── Government process: who is responsible at each stage ──────────────────
+const G = {
+  ruleSWM: {
+    en: ['📜', 'The rule', 'India’s Solid Waste Management Rules make every home separate waste into wet, dry and domestic hazardous, and hand it only to the authorised collector. Burning or dumping waste is not allowed.'],
+    ta: ['📜', 'சட்டம்', 'இந்தியாவின் திடக்கழிவு மேலாண்மை விதிகளின்படி ஒவ்வொரு வீடும் கழிவை ஈரம், உலர், வீட்டு அபாயகரம் எனப் பிரித்து, அங்கீகரிக்கப்பட்ட சேகரிப்பாளரிடம் மட்டுமே கொடுக்க வேண்டும். கழிவை எரிப்பதும் கொட்டுவதும் அனுமதிக்கப்படுவதில்லை.'],
+  },
+  rulePlastic: {
+    en: ['📜', 'The rule', 'India’s Solid Waste Management Rules make every home separate waste and hand it only to the authorised collector. The Plastic Waste Management Rules and Tamil Nadu’s ban on 14 single-use plastic items (since 2019) also apply.'],
+    ta: ['📜', 'சட்டம்', 'திடக்கழிவு மேலாண்மை விதிகளின்படி ஒவ்வொரு வீடும் கழிவைப் பிரித்து அங்கீகரிக்கப்பட்ட சேகரிப்பாளரிடம் மட்டுமே கொடுக்க வேண்டும். பிளாஸ்டிக் கழிவு மேலாண்மை விதிகளும், 14 ஒருமுறை பயன்பாட்டு பிளாஸ்டிக் பொருட்களுக்கு தமிழ்நாட்டின் தடையும் (2019 முதல்) பொருந்தும்.'],
+  },
+  ruleBattery: {
+    en: ['📜', 'The rule', 'Battery Waste Management Rules, 2022: producers must take back used batteries (Extended Producer Responsibility). Batteries must not go into household waste.'],
+    ta: ['📜', 'சட்டம்', 'பேட்டரி கழிவு மேலாண்மை விதிகள், 2022: பயன்படுத்திய பேட்டரிகளை உற்பத்தியாளர்கள் திரும்பப் பெற வேண்டும் (விரிவாக்கப்பட்ட உற்பத்தியாளர் பொறுப்பு). வீட்டுக் குப்பையில் போடக்கூடாது.'],
+  },
+  ruleEwaste: {
+    en: ['📜', 'The rule', 'E-Waste (Management) Rules, 2022: e-waste may only go to registered collectors, dismantlers and recyclers, and producers must arrange take-back.'],
+    ta: ['📜', 'சட்டம்', 'மின்கழிவு (மேலாண்மை) விதிகள், 2022: மின்கழிவை பதிவு செய்யப்பட்ட சேகரிப்பாளர், பிரிப்பாளர், மறுசுழற்சியாளரிடம் மட்டுமே கொடுக்க வேண்டும்; உற்பத்தியாளர்கள் திரும்பப் பெறும் ஏற்பாடு செய்ய வேண்டும்.'],
+  },
+  collectDry: {
+    en: ['🏛️', 'Who collects', 'Your local body — the Corporation (e.g. Greater Chennai Corporation), Municipality or Town Panchayat; in villages, the Village Panchayat under Swachh Bharat Mission. Dry waste is picked up on fixed days.'],
+    ta: ['🏛️', 'யார் சேகரிக்கிறார்கள்', 'உங்கள் உள்ளாட்சி அமைப்பு — மாநகராட்சி (எ.கா. பெருநகர சென்னை மாநகராட்சி), நகராட்சி அல்லது பேரூராட்சி; கிராமங்களில் தூய்மை இந்தியா இயக்கத்தின் கீழ் ஊராட்சி. உலர் கழிவு குறிப்பிட்ட நாட்களில் சேகரிக்கப்படுகிறது.'],
+  },
+  collectWet: {
+    en: ['🏛️', 'Who collects', 'Your local body — the Corporation, Municipality or Town Panchayat; in villages, the Village Panchayat under Swachh Bharat Mission. Wet waste is picked up every day.'],
+    ta: ['🏛️', 'யார் சேகரிக்கிறார்கள்', 'உங்கள் உள்ளாட்சி அமைப்பு — மாநகராட்சி, நகராட்சி அல்லது பேரூராட்சி; கிராமங்களில் தூய்மை இந்தியா இயக்கத்தின் கீழ் ஊராட்சி. ஈரக் கழிவு தினமும் சேகரிக்கப்படுகிறது.'],
+  },
+  collectMixed: {
+    en: ['🏛️', 'Who collects', 'Your local body’s regular door-to-door collection, as general (reject) waste.'],
+    ta: ['🏛️', 'யார் சேகரிக்கிறார்கள்', 'உள்ளாட்சி அமைப்பின் வழக்கமான வீடு வீடாகச் சேகரிப்பு — பொதுக் கழிவாக.'],
+  },
+  collectHaz: {
+    en: ['🏪', 'Who collects', 'Not the regular garbage worker. Take it to the shop or brand take-back point, an authorised collection centre, or your corporation’s special e-waste / household-hazardous collection drive.'],
+    ta: ['🏪', 'யார் சேகரிக்கிறார்கள்', 'வழக்கமான குப்பை சேகரிப்பாளர் அல்ல. கடை அல்லது நிறுவனத்தின் திரும்பப் பெறும் மையம், அங்கீகரிக்கப்பட்ட சேகரிப்பு மையம், அல்லது மாநகராட்சியின் சிறப்பு மின்கழிவு/வீட்டு அபாயகரக் கழிவு சேகரிப்பு முகாமில் கொடுங்கள்.'],
+  },
+  whereDry: {
+    en: ['🏭', 'Where it’s processed', 'Material Recovery Facilities (MRFs) and resource recovery centres run by the local body, then registered recyclers.'],
+    ta: ['🏭', 'எங்கே செயலாக்கப்படுகிறது', 'உள்ளாட்சி அமைப்பு நடத்தும் பொருள் மீட்பு மையங்கள் (MRF), பிறகு பதிவு செய்யப்பட்ட மறுசுழற்சியாளர்கள்.'],
+  },
+  whereWet: {
+    en: ['🏭', 'Where it’s processed', 'Micro Composting Centres and biogas plants run by the local body.'],
+    ta: ['🏭', 'எங்கே செயலாக்கப்படுகிறது', 'உள்ளாட்சி அமைப்பு நடத்தும் நுண் உரமாக்கல் மையங்கள், உயிர்வாயு ஆலைகள்.'],
+  },
+  whereMixed: {
+    en: ['🏭', 'Where it goes', 'Sanitary landfills or dumpsites; old dumpsites like Kodungaiyur and Perungudi are being bio-mined.'],
+    ta: ['🏭', 'எங்கே செல்கிறது', 'சுகாதாரக் குப்பைக் கிடங்குகள் அல்லது குப்பைமேடுகள்; கொடுங்கையூர், பெருங்குடி போன்ற பழைய குப்பைமேடுகள் உயிரி-அகழ்வு செய்யப்படுகின்றன.'],
+  },
+  whereHaz: {
+    en: ['🏭', 'Where it’s processed', 'TNPCB-authorised recyclers; leftovers go to the secure hazardous-waste facility (TSDF) at Gummidipoondi.'],
+    ta: ['🏭', 'எங்கே செயலாக்கப்படுகிறது', 'TNPCB அங்கீகரித்த மறுசுழற்சியாளர்கள்; மீதமுள்ளவை கும்மிடிப்பூண்டி பாதுகாப்பான அபாயகரக் கழிவு மையத்திற்கு (TSDF) செல்கின்றன.'],
+  },
+  checks: {
+    en: ['🔍', 'Who checks', 'The Tamil Nadu Pollution Control Board (TNPCB) authorises and monitors processing and recycling units. Your local body enforces segregation and can fine people for dumping or burning waste.'],
+    ta: ['🔍', 'யார் கண்காணிக்கிறார்கள்', 'தமிழ்நாடு மாசு கட்டுப்பாட்டு வாரியம் (TNPCB) செயலாக்க, மறுசுழற்சி மையங்களுக்கு அனுமதி அளித்து கண்காணிக்கிறது. உள்ளாட்சி அமைப்பு பிரித்தலை உறுதிசெய்து, கொட்டுதல் அல்லது எரித்தலுக்கு அபராதம் விதிக்கலாம்.'],
+  },
+  complain: {
+    en: ['📞', 'Missed pickup or a problem?', 'In Chennai, call 1913 or use the Namma Chennai app. Elsewhere, contact your local body office or use the national Swachhata app.'],
+    ta: ['📞', 'சேகரிப்பு தவறியதா, பிரச்சனையா?', 'சென்னையில் 1913 அழைக்கவும் அல்லது “நம்ம சென்னை” செயலியைப் பயன்படுத்தவும். மற்ற இடங்களில் உள்ளாட்சி அலுவலகத்தைத் தொடர்பு கொள்ளவும் அல்லது தேசிய “ஸ்வச்சதா” செயலியைப் பயன்படுத்தவும்.'],
+  },
+}
+const GOV = {
+  plastic:  [G.rulePlastic, G.collectDry, G.whereDry, G.checks, G.complain],
+  glass:    [G.ruleSWM, G.collectDry, G.whereDry, G.checks, G.complain],
+  metal:    [G.ruleSWM, G.collectDry, G.whereDry, G.checks, G.complain],
+  paper:    [G.ruleSWM, G.collectDry, G.whereDry, G.checks, G.complain],
+  dry:      [G.ruleSWM, G.collectDry, G.whereDry, G.checks, G.complain],
+  wet:      [G.ruleSWM, G.collectWet, G.whereWet, G.checks, G.complain],
+  battery:  [G.ruleBattery, G.collectHaz, G.whereHaz, G.checks, G.complain],
+  ewaste:   [G.ruleEwaste, G.collectHaz, G.whereHaz, G.checks, G.complain],
+  textile:  [G.ruleSWM, G.collectMixed, G.whereMixed, G.checks, G.complain],
+  landfill: [G.ruleSWM, G.collectMixed, G.whereMixed, G.checks, G.complain],
+}
+
 const LABELS = {
-  en: { recycle: 'How it’s recycled in Tamil Nadu', where: 'Where it goes in Tamil Nadu', fact: 'Tamil Nadu fact', listen: 'Listen' },
-  ta: { recycle: 'தமிழ்நாட்டில் இது எப்படி மறுசுழற்சி ஆகிறது', where: 'தமிழ்நாட்டில் இது எங்கே செல்கிறது', fact: 'தமிழ்நாடு தகவல்', listen: 'கேளுங்கள்' },
+  en: { recycle: 'How it’s recycled in Tamil Nadu', where: 'Where it goes in Tamil Nadu', fact: 'Tamil Nadu fact', listen: 'Listen',
+        tabs: ['What happens to it', 'Government process'], govTitle: 'Government process in Tamil Nadu' },
+  ta: { recycle: 'தமிழ்நாட்டில் இது எப்படி மறுசுழற்சி ஆகிறது', where: 'தமிழ்நாட்டில் இது எங்கே செல்கிறது', fact: 'தமிழ்நாடு தகவல்', listen: 'கேளுங்கள்',
+        tabs: ['என்ன ஆகிறது', 'அரசு நடைமுறை'], govTitle: 'தமிழ்நாட்டில் அரசு நடைமுறை' },
 }
 
 function journeyKey(binType, category = '') {
@@ -158,7 +232,8 @@ function journeyKey(binType, category = '') {
 // → { lang: 'en'|'ta', title, steps: [{icon,title,text}], factLabel, fact, listenLabel } or null
 export function getJourney(binType, category, langCode) {
   if (!binType || binType === 'none') return null
-  const j  = JOURNEYS[journeyKey(binType, category)]
+  const key = journeyKey(binType, category)
+  const j  = JOURNEYS[key]
   const lg = langCode === 'ta-IN' ? 'ta' : 'en'
   const L  = LABELS[lg]
   return {
@@ -168,8 +243,14 @@ export function getJourney(binType, category, langCode) {
     factLabel: L.fact,
     fact: j.fact[lg],
     listenLabel: L.listen,
+    tabs: L.tabs,
+    govTitle: L.govTitle,
+    gov: GOV[key].map(s => { const [icon, title, text] = s[lg]; return { icon, title, text } }),
   }
 }
 
 export const journeyScript = (j) =>
   [j.title + '.', ...j.steps.map(s => `${s.title}. ${s.text}`), j.fact].join(' ')
+
+export const govScript = (j) =>
+  [j.govTitle + '.', ...j.gov.map(s => `${s.title}. ${s.text}`)].join(' ')

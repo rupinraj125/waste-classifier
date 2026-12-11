@@ -12,7 +12,7 @@ Mode 2 — type="chat"
   Conversational follow-up in pure native language.
 """
 from http.server import BaseHTTPRequestHandler
-import json, os, re, urllib.request, urllib.error
+import json, os, re, sys, time, urllib.request, urllib.error
 
 GROQ_KEY   = os.environ.get("GROQ_API_KEY",   "").strip()
 GROQ_MODEL = os.environ.get("GROQ_MODEL",     "qwen/qwen3.8-27b")
@@ -143,6 +143,8 @@ def _sys_analyze(label, category, bin_type, conf, lang_code, is_waste):
         '"steps":["step one","step two"],'
         '"hazard_note":"One specific urgent warning if hazardous — JSON null if safe",'
         '"quick_tip":"One memorable line under 12 words they will actually use",'
+        '"follow_ups":["3 short questions (max 6 words each) this user might ask next about this item, '
+        'in the target language"],'
         '"speech":"The steps as ONE natural spoken paragraph, joined with spoken transitions '
         '(like first, then, finally — in the target language, never the English words), then the hazard '
         'note if any. Do NOT repeat the item description and do NOT say Step 1, Step 2."}\n\n'
@@ -151,28 +153,59 @@ def _sys_analyze(label, category, bin_type, conf, lang_code, is_waste):
     )
 
 
-def _sys_chat(label, category, bin_type, conf, lang_code):
+BIN_WORDS = {
+    "recycle":   "the dry (recycling) bin",
+    "compost":   "the wet (compost) bin",
+    "hazardous": "a hazardous-waste drop-off point (not any dustbin)",
+    "landfill":  "the general waste bin",
+}
+
+
+def _sys_chat(label, category, bin_type, conf, lang_code, context="", city=""):
     lang_name, style_note = LANG_STYLE.get(lang_code, LANG_STYLE["en-IN"])
+    where = f"{city}, " if city else ""
     return (
-        f"You are a friendly waste-sorting helper for Indian households.\n"
-        f"Context: the user has '{label}' (category: '{category}', bin: '{bin_type}').\n"
-        f"Answer their question directly and helpfully in 2 sentences max.\n"
+        "You are the friendly follow-up helper inside 'Which Bin?', a waste-sorting app for "
+        f"households in {where}Tamil Nadu, India.\n"
+        f"The user scanned: '{label}' (category: {category}). It goes in {BIN_WORDS.get(bin_type, BIN_WORDS['landfill'])}.\n"
+        + (f"What the app already told them: {context}\n" if context else "")
+        + "Answer their LATEST question:\n"
+        "- 2 or 3 short sentences, practical and specific to this item. For a yes/no question, start with yes or no.\n"
+        "- Use Indian context when it helps: the local body's door-to-door collection, the old-paper shop "
+        "(kabadiwala), Tamil Nadu rules, authorised e-waste and battery recyclers.\n"
+        "- Never contradict the bin above unless the user describes a different item.\n"
+        "- If the question has nothing to do with waste, recycling or this item, kindly say you can only help "
+        "with sorting waste and offer a related question instead.\n"
+        "- Plain text that sounds good read aloud: no markdown, no lists, no emojis.\n"
         f"LANGUAGE: {style_note}\n"
-        "No lists, no markdown, no filler."
+        'Reply ONLY with JSON: {"answer":"...","next":["...","..."]} where next is 2 short follow-up '
+        "questions (max 6 words each) the user might ask next, in the same language."
     )
 
 
-def _post(url, body_dict, extra_hdrs):
+def _post(url, body_dict, extra_hdrs, timeout=30):
     data = json.dumps(body_dict, ensure_ascii=False).encode()
     req  = urllib.request.Request(
         url, data=data,
         headers={"Content-Type": "application/json", "User-Agent": UA, **extra_hdrs},
     )
-    with urllib.request.urlopen(req, timeout=30) as r:
+    with urllib.request.urlopen(req, timeout=timeout) as r:
         return json.loads(r.read())
 
 
-def _groq(sys_text, messages, max_tokens=900, temp=0.4, json_mode=False):
+def _retry_after(err):
+    """Seconds Groq/Gemini asked us to wait (header like '2', '1.5s' or '850ms'), else None."""
+    v = (err.headers or {}).get("retry-after") if hasattr(err, "headers") else None
+    if not v:
+        return None
+    v = str(v).strip().lower()
+    try:
+        return float(v[:-2]) / 1000 if v.endswith("ms") else float(v.rstrip("s"))
+    except ValueError:
+        return None
+
+
+def _groq(sys_text, messages, max_tokens=900, temp=0.4, json_mode=False, timeout=30):
     body = {
         "model":       GROQ_MODEL,
         "messages":    [{"role": "system", "content": sys_text}] + messages,
@@ -181,11 +214,11 @@ def _groq(sys_text, messages, max_tokens=900, temp=0.4, json_mode=False):
     }
     if json_mode:
         body["response_format"] = {"type": "json_object"}
-    out = _post(GROQ_URL, body, {"Authorization": f"Bearer {GROQ_KEY}"})
+    out = _post(GROQ_URL, body, {"Authorization": f"Bearer {GROQ_KEY}"}, timeout)
     return out["choices"][0]["message"]["content"].strip()
 
 
-def _gemini(sys_text, messages, max_tokens=900, temp=0.4, json_mode=False):
+def _gemini(sys_text, messages, max_tokens=900, temp=0.4, json_mode=False, timeout=30):
     def _r(r): return "model" if r == "assistant" else r
     contents = [{"role": _r(m["role"]), "parts": [{"text": m["content"]}]} for m in messages]
     body = {
@@ -196,7 +229,7 @@ def _gemini(sys_text, messages, max_tokens=900, temp=0.4, json_mode=False):
     }
     url = (f"https://generativelanguage.googleapis.com/v1beta/models/"
            f"{GEMINI_MODEL}:generateContent?key={GEMINI_KEY}")
-    out  = _post(url, body, {})
+    out  = _post(url, body, {}, timeout)
     text = out["candidates"][0]["content"]["parts"][0]["text"].strip()
     if text.startswith("```"):
         lines = text.split("\n")
@@ -204,17 +237,40 @@ def _gemini(sys_text, messages, max_tokens=900, temp=0.4, json_mode=False):
     return text
 
 
-def _llm(sys_text, messages, max_tokens=900, temp=0.4, json_mode=False):
+def _llm(sys_text, messages, max_tokens=900, temp=0.4, json_mode=False, timeout=25):
+    """Groq first (retrying once after a short rate-limit wait), then Gemini (one retry on 5xx/429)."""
+    t0 = time.time()
     if GROQ_KEY:
-        try:
-            return _groq(sys_text, messages, max_tokens, temp, json_mode), "groq"
-        except Exception:
-            pass
+        for attempt in range(2):
+            try:
+                out = _groq(sys_text, messages, max_tokens, temp, json_mode, timeout)
+                print(f"[chat] groq ok {time.time() - t0:.1f}s", file=sys.stderr)
+                return out, "groq"
+            except urllib.error.HTTPError as e:
+                wait = _retry_after(e)
+                print(f"[chat] groq HTTP {e.code} retry-after={wait}", file=sys.stderr)
+                if e.code == 429 and attempt == 0 and wait is not None and wait <= 4:
+                    time.sleep(wait + 0.1)
+                    continue
+                break
+            except Exception as e:
+                print(f"[chat] groq failed: {type(e).__name__}", file=sys.stderr)
+                break
     if GEMINI_KEY:
-        try:
-            return _gemini(sys_text, messages, max_tokens, temp, json_mode), "gemini"
-        except Exception:
-            pass
+        for attempt in range(2):
+            try:
+                out = _gemini(sys_text, messages, max_tokens, temp, json_mode, timeout)
+                print(f"[chat] gemini ok {time.time() - t0:.1f}s", file=sys.stderr)
+                return out, "gemini"
+            except urllib.error.HTTPError as e:
+                print(f"[chat] gemini HTTP {e.code}", file=sys.stderr)
+                if e.code in (429, 500, 502, 503, 504) and attempt == 0:
+                    time.sleep(0.8)
+                    continue
+                break
+            except Exception as e:
+                print(f"[chat] gemini failed: {type(e).__name__}", file=sys.stderr)
+                break
     raise RuntimeError("No LLM available.")
 
 
@@ -240,19 +296,30 @@ def do_analyze(label, category, bin_type, conf, lang, is_waste):
     raw, prov = _llm(sys_text, msgs, max_tokens=1400, temp=0.4, json_mode=True)
     parsed    = json.loads(raw)
     parsed["steps"]    = _norm_steps(parsed.get("steps"))[:4]
+    fu = parsed.get("follow_ups")
+    parsed["follow_ups"] = [str(q).strip() for q in fu if str(q).strip()][:3] if isinstance(fu, list) else []
     parsed["type"]     = "analyze"
     parsed["provider"] = prov
     return parsed
 
 
-def do_chat(label, category, bin_type, conf, lang, messages):
-    sys_text   = _sys_chat(label, category, bin_type, conf, lang)
-    history    = [m for m in messages
-                  if m.get("role") in ("user", "assistant") and m.get("content")]
+def do_chat(label, category, bin_type, conf, lang, messages, context="", city=""):
+    sys_text = _sys_chat(label, category, bin_type, conf, lang, str(context)[:700], str(city)[:40])
+    history  = [{"role": m["role"], "content": str(m["content"])[:500]}
+                for m in messages
+                if isinstance(m, dict) and m.get("role") in ("user", "assistant") and m.get("content")]
     if not history:
         history = [{"role": "user", "content": "Quick summary please."}]
-    text, prov = _llm(sys_text, history[-8:], max_tokens=350, temp=0.5)
-    return {"type": "chat", "text": text, "lang": lang, "provider": prov}
+    raw, prov = _llm(sys_text, history[-6:], max_tokens=420, temp=0.4, json_mode=True, timeout=12)
+    try:
+        d      = json.loads(raw)
+        answer = str(d.get("answer") or "").strip()
+        nxt    = [str(q).strip() for q in (d.get("next") or []) if str(q).strip()][:2]
+    except (json.JSONDecodeError, AttributeError):
+        answer, nxt = raw.strip().strip("{}").strip(), []
+    if not answer:
+        raise ValueError("empty answer")
+    return {"type": "chat", "text": answer, "next": nxt, "lang": lang, "provider": prov}
 
 
 class handler(BaseHTTPRequestHandler):
@@ -286,7 +353,7 @@ class handler(BaseHTTPRequestHandler):
 
             if d.get("type") == "chat":
                 result = do_chat(label, category, bin_type, conf, lang,
-                                 d.get("messages", []))
+                                 d.get("messages", []), d.get("context", ""), d.get("city", ""))
             else:
                 try:
                     result = do_analyze(label, category, bin_type, conf, lang, is_waste)

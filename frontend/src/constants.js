@@ -183,7 +183,7 @@ export const CITIES = [
   { id: 'mumbai',    name: 'Mumbai',    state: 'Maharashtra', dryDay: 'Monday & Thursday',    wetDay: 'Daily',       authority: 'BMC',   hotline: '1916' },
   { id: 'delhi',     name: 'Delhi',     state: 'Delhi',       dryDay: 'Wednesday & Saturday', wetDay: 'Daily',       authority: 'MCD',   hotline: '1800-11-0083' },
   { id: 'bengaluru', name: 'Bengaluru', state: 'Karnataka',   dryDay: 'Tuesday & Friday',     wetDay: 'Daily',       authority: 'BBMP',  hotline: '1533' },
-  { id: 'chennai',   name: 'Chennai',   state: 'Tamil Nadu',  dryDay: 'Tuesday',              wetDay: 'Daily',       authority: 'GCC',   hotline: '044-25384583' },
+  { id: 'chennai',   name: 'Chennai',   state: 'Tamil Nadu',  dryDay: 'Tuesday',              wetDay: 'Daily',       authority: 'GCC',   hotline: '1913' },
   { id: 'hyderabad', name: 'Hyderabad', state: 'Telangana',   dryDay: 'Monday & Thursday',    wetDay: 'Daily',       authority: 'GHMC',  hotline: '040-21111111' },
   { id: 'kolkata',   name: 'Kolkata',   state: 'West Bengal', dryDay: 'Wednesday',            wetDay: 'Daily',       authority: 'KMC',   hotline: '033-22861212' },
   { id: 'ahmedabad', name: 'Ahmedabad', state: 'Gujarat',     dryDay: 'Thursday',             wetDay: 'Daily',       authority: 'AMC',   hotline: '079-25391800' },

@@ -6,53 +6,16 @@ import RecyclabilityScore from './RecyclabilityScore.jsx'
 import DidYouKnow         from './DidYouKnow.jsx'
 import CityCard           from './CityCard.jsx'
 import RecycleJourney     from './RecycleJourney.jsx'
-
-function CompositionBar({ label, value, color }) {
-  return (
-    <div style={{ marginBottom: 8 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
-        <span style={{ fontSize: 12, color: 'var(--tx2)', fontWeight: 500 }}>{label}</span>
-        <span style={{ fontSize: 12, color: 'var(--tx2)', fontWeight: 600 }}>{value}%</span>
-      </div>
-      <div style={{ height: 6, background: 'var(--s4)', borderRadius: 999, overflow: 'hidden' }}>
-        <motion.div
-          initial={{ width: 0 }}
-          animate={{ width: `${value}%` }}
-          transition={{ duration: .8, ease: 'easeOut', delay: .2 }}
-          style={{ height: '100%', background: color, borderRadius: 999 }}
-        />
-      </div>
-    </div>
-  )
-}
-
-function getComposition(category) {
-  const map = {
-    plastic:     [{ label: 'Polymer resin', value: 85, color: '#4f8ef7' }, { label: 'Additives', value: 10, color: '#7aadff' }, { label: 'Other', value: 5, color: '#272e48' }],
-    glass:       [{ label: 'Silica (SiO₂)', value: 72, color: '#8b5cf6' }, { label: 'Soda ash', value: 15, color: '#a78bfa' }, { label: 'Limestone', value: 13, color: '#272e48' }],
-    metal:       [{ label: 'Iron/Steel', value: 70, color: '#64748b' }, { label: 'Aluminium', value: 20, color: '#94a3b8' }, { label: 'Other metals', value: 10, color: '#272e48' }],
-    cardboard:   [{ label: 'Cellulose fibre', value: 80, color: '#d97706' }, { label: 'Lignin', value: 15, color: '#f59e0b' }, { label: 'Moisture', value: 5, color: '#272e48' }],
-    paper:       [{ label: 'Cellulose', value: 90, color: '#d97706' }, { label: 'Bleach/Dye', value: 7, color: '#f59e0b' }, { label: 'Other', value: 3, color: '#272e48' }],
-    biological:  [{ label: 'Water', value: 70, color: '#22c55e' }, { label: 'Organic matter', value: 25, color: '#4ade80' }, { label: 'Minerals', value: 5, color: '#272e48' }],
-    battery:     [{ label: 'Lithium/Lead', value: 40, color: '#ef4444' }, { label: 'Electrolyte', value: 35, color: '#f87171' }, { label: 'Casing', value: 25, color: '#272e48' }],
-    electronics: [{ label: 'Metals (Au/Cu)', value: 45, color: '#fbbf24' }, { label: 'Plastics', value: 30, color: '#4f8ef7' }, { label: 'Glass/Other', value: 25, color: '#272e48' }],
-    clothes:     [{ label: 'Cotton/Polyester', value: 75, color: '#8b5cf6' }, { label: 'Dyes', value: 15, color: '#a78bfa' }, { label: 'Other', value: 10, color: '#272e48' }],
-    shoes:       [{ label: 'Rubber/Foam', value: 55, color: '#f97316' }, { label: 'Textile', value: 30, color: '#fb923c' }, { label: 'Other', value: 15, color: '#272e48' }],
-    vegetation:  [{ label: 'Water', value: 60, color: '#22c55e' }, { label: 'Cellulose', value: 30, color: '#4ade80' }, { label: 'Minerals', value: 10, color: '#272e48' }],
-    trash:       [{ label: 'Mixed waste', value: 60, color: '#64748b' }, { label: 'Non-recyclable', value: 30, color: '#94a3b8' }, { label: 'Unknown', value: 10, color: '#272e48' }],
-  }
-  return map[category] || map['trash']
-}
+import Composition        from './Composition.jsx'
 
 const haptic = (pattern) => { try { navigator.vibrate?.(pattern) } catch {} }
 
-export default function AnalysisCard({ ana, cls, speaking, speakingId, onReadAloud, onStop, onSpeak, city, lang }) {
+export default function AnalysisCard({ ana, cls, speaking, speakingId, onReadAloud, onStop, onSpeak, city, lang, chat }) {
   if (!ana || !cls) return null
 
   const binInfo     = BIN_INFO[cls.bin?.type] || BIN_INFO.landfill
   const steps       = Array.isArray(ana.steps) ? ana.steps : []
   const isWaste     = ana.is_waste !== false
-  const composition = getComposition(cls.category || cls.class)
   const category    = cls.category || cls.class
 
   const chipStyle = {
@@ -75,7 +38,8 @@ export default function AnalysisCard({ ana, cls, speaking, speakingId, onReadAlo
 
   return (
     <motion.div variants={container} initial="hidden" animate="show" className="ana-grid">
-      {/* ── Main card: verdict + steps ───────────────────────── */}
+      {/* ── Left: verdict + steps, then the follow-up chat ───── */}
+      <div className="ana-col">
       <motion.div variants={item} className="ana-main"
         style={{ background: 'var(--s1)', border: '1px solid var(--ln)', borderRadius: 20, overflow: 'hidden' }}
       >
@@ -172,6 +136,8 @@ export default function AnalysisCard({ ana, cls, speaking, speakingId, onReadAlo
         </div>
         <div className="mobile-only" style={{ height: 14 }} />
       </motion.div>
+      {chat && <motion.div variants={item}>{chat}</motion.div>}
+      </div>
 
       {/* ── Side: what happens next + facts ──────────────────── */}
       <div className="ana-side">
@@ -188,9 +154,8 @@ export default function AnalysisCard({ ana, cls, speaking, speakingId, onReadAlo
       </motion.div>
 
       {/* ── Waste composition ───────────────────────────────── */}
-      <motion.div variants={item} className="card" style={{ padding: '14px 14px 8px' }}>
-        <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.08em', color: 'var(--tx3)', marginBottom: 10 }}>What it’s made of</div>
-        {composition.map((c, i) => <CompositionBar key={i} label={c.label} value={c.value} color={c.color} />)}
+      <motion.div variants={item}>
+        <Composition category={category} lang={lang} />
       </motion.div>
 
       {/* ── City collection info ─────────────────────────────── */}

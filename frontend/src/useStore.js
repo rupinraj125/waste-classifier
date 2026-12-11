@@ -41,6 +41,17 @@ const saveSession = (v) => {
   } catch { /* storage full — not critical */ }
 }
 
+const ZERO = { classifyCalls: 0, chatCalls: 0, ttsCalls: 0, totalChars: 0 }
+const todayKey = () => new Date().toISOString().slice(0, 10)
+const rollDay = (u) => (u.day === todayKey() ? u : { day: todayKey(), today: { ...ZERO }, total: u.total })
+const loadUsage = () => {
+  try {
+    const u = JSON.parse(localStorage.getItem('apiUsage') || 'null')
+    if (u?.total && u?.today) return rollDay({ day: u.day, today: { ...ZERO, ...u.today }, total: { ...ZERO, ...u.total } })
+  } catch {}
+  return { day: todayKey(), today: { ...ZERO }, total: { ...ZERO } }
+}
+
 // A history entry is only kept if it has a real label and a real thumbnail
 const validScan = (e) => e && typeof e.label === 'string' && e.label.trim() &&
   !/^(null|none|undefined|unknown item)$/i.test(e.label.trim()) &&
@@ -138,17 +149,22 @@ export function useStore() {
     return earned
   }, [])
 
-  // session usage counters
-  const [usage, setUsage] = useState({ classifyCalls: 0, chatCalls: 0, ttsCalls: 0, totalChars: 0 })
+  // API usage from this device — today + all-time, kept in localStorage
+  const [usage, setUsage] = useState(() => loadUsage())
 
   const bumpUsage = useCallback((type, chars = 0) => {
-    setUsage(u => ({
-      ...u,
-      classifyCalls: u.classifyCalls + (type === 'classify' ? 1 : 0),
-      chatCalls:     u.chatCalls     + (type === 'chat'     ? 1 : 0),
-      ttsCalls:      u.ttsCalls      + (type === 'tts'      ? 1 : 0),
-      totalChars:    u.totalChars    + chars,
-    }))
+    setUsage(u0 => {
+      const u = rollDay(u0)
+      const add = (b) => ({
+        classifyCalls: b.classifyCalls + (type === 'classify' ? 1 : 0),
+        chatCalls:     b.chatCalls     + (type === 'chat'     ? 1 : 0),
+        ttsCalls:      b.ttsCalls      + (type === 'tts'      ? 1 : 0),
+        totalChars:    b.totalChars    + (type === 'tts' ? chars : 0),
+      })
+      const next = { day: u.day, today: add(u.today), total: add(u.total) }
+      LS.set('apiUsage', next)
+      return next
+    })
   }, [])
 
   // TTS helpers

@@ -44,7 +44,7 @@
 | 12 | **Host on Vercel** | Put the website on the internet. | Every push to GitHub goes live automatically. |
 | 13 | **Test with real images** | Try real photos from real phones. | I found 11 classes weren't enough (a laptop looked like "paper"), so I added Groq vision to name *any* item. |
 | 14 | **Handle edge cases** | Plan for unusual situations. | Unsure → shows alternatives · a face, pet or screenshot → “not waste”, retake · huge/transparent images → resized safely · page reloads → photo and result are restored · AI busy → Gemini, then my own model · camera blocked → upload. |
-| 15 | **Continuous development** | Keep improving after launch. | I added multilingual chat, PC webcam support, faster and more natural voice, a new UI, a language picker, and how waste is recycled in Tamil Nadu. |
+| 15 | **Continuous development** | Keep improving after launch. | I added multilingual chat, PC webcam support, faster and more natural voice, a new UI, a language picker, how waste is recycled in Tamil Nadu (and the government process), a smarter follow-up chat, live API limits in Settings, and an installable app. |
 
 ## How the pieces work together
 

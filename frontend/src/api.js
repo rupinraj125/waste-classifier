@@ -27,7 +27,8 @@ export const analyze = (label, category, bin, confidence, isWaste, lang) =>
     lang,
   })
 
-export const chat = (label, category, bin, confidence, lang, messages) =>
+// context = what the app already told the user (so answers stay consistent)
+export const chat = (label, category, bin, confidence, lang, messages, context = '', city = '') =>
   post('/api/chat', {
     type: 'chat',
     label,
@@ -36,7 +37,15 @@ export const chat = (label, category, bin, confidence, lang, messages) =>
     confidence,
     lang,
     messages,
+    context,
+    city,
   })
+
+export const quota = async (fresh = false) => {
+  const r = await fetch(`/api/quota${fresh ? '?fresh=1' : ''}`)
+  if (!r.ok) throw new Error(`HTTP ${r.status}`)
+  return r.json()
+}
 
 // speed is a multiplier on the server's per-language pace (0.8 / 1.0 / 1.2)
 export const tts = (text, languageCode, speaker, speed = 1) =>

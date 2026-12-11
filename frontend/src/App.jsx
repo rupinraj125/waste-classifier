@@ -20,6 +20,7 @@ import Splash            from './components/Splash.jsx'
 import CameraModal       from './components/CameraModal.jsx'
 import HowItWorks        from './components/HowItWorks.jsx'
 import NotWasteCard      from './components/NotWasteCard.jsx'
+import InstallCard       from './components/InstallCard.jsx'
 
 const haptic = (p) => { try { navigator.vibrate?.(p) } catch {} }
 
@@ -30,20 +31,12 @@ export default function App() {
   const [cameraOpen, setCameraOpen] = useState(false)
   const [chatLoading, setChatLoading] = useState(false)
   const [earnedNow, setEarnedNow]     = useState(0)
-  const [installPrompt, setInstallPrompt] = useState(null)
   const [showIntro, setShowIntro] = useState(true)   // intro plays on every load
   const langSeq = useRef(0)     // drops stale responses when language is switched quickly
   const busy = store.phase === 'classifying' || store.phase === 'analysing'
 
   // Wake the API functions while the intro plays (no cold start on the first scan)
   useEffect(() => { warmUp() }, [])
-
-  // PWA install prompt capture
-  useEffect(() => {
-    const handler = (e) => { e.preventDefault(); setInstallPrompt(e) }
-    window.addEventListener('beforeinstallprompt', handler)
-    return () => window.removeEventListener('beforeinstallprompt', handler)
-  }, [])
 
   const binInfo = store.clsData
     ? (BIN_INFO[store.clsData.bin?.type] || BIN_INFO.landfill)
@@ -280,7 +273,7 @@ export default function App() {
               [{ role: 'user', content: `Translate this to ${newLang.label}, keep the same meaning and tone: "${msg.content}"` }]
             )
             store.bumpUsage('chat')
-            return { ...msg, content: r.text || msg.content }
+            return { ...msg, content: r.text || msg.content, next: [] }   // old suggestions were in the old language
           } catch { return msg }
         }))
         if (seq === langSeq.current) store.setHistory(newHistory)
@@ -289,27 +282,32 @@ export default function App() {
   }, [store, triggerTTS])
 
   // ── Chat send ──────────────────────────────────────────────────
-  const handleChatSend = useCallback(async (text) => {
-    if (!store.clsData) return
+  const handleChatSend = useCallback(async (text, opts) => {
+    if (!store.clsData || chatLoading) return
     haptic(8)
     const userMsg = { role: 'user', content: text }
-    store.setHistory(h => [...h, userMsg])
+    // Retry: drop the failed question + error bubble, then ask again
+    const base = opts?.retry ? store.history.slice(0, -2) : store.history
+    store.setHistory([...base, userMsg])
     setChatLoading(true)
     try {
+      const a = store.anaData || {}
+      const context = [a.image_desc, a.waste_verdict, ...(Array.isArray(a.steps) ? a.steps : [])].filter(Boolean).join(' ')
       const r = await apiChat(
         store.clsData.class, store.clsData.category || store.clsData.class,
         store.clsData.bin?.type, store.clsData.confidence,
-        store.lang.code, [...store.history, userMsg]
+        store.lang.code, [...base, userMsg].filter(m => !m.failed).map(({ role, content }) => ({ role, content })),
+        context, store.city?.id && store.city.id !== 'other' ? store.city.name : '',
       )
       store.bumpUsage('chat')
       if (r.error || !r.text) throw new Error('no text')
-      const botMsg = { role: 'assistant', content: r.text, provider: r.provider }
+      const botMsg = { role: 'assistant', content: r.text, provider: r.provider, next: r.next || [] }
       store.setHistory(h => [...h, botMsg])
       triggerTTS(r.text)
     } catch {
-      store.setHistory(h => [...h, { role: 'assistant', content: 'Could not answer that right now — please try again.', provider: null }])
+      store.setHistory(h => [...h, { role: 'assistant', content: 'Could not answer that right now — please try again.', provider: null, failed: true, retry: text }])
     } finally { setChatLoading(false) }
-  }, [store, triggerTTS])
+  }, [store, triggerTTS, chatLoading])
 
   // ── Read aloud ─────────────────────────────────────────────────
   const handleReadAloud = useCallback(() => {
@@ -400,20 +398,16 @@ export default function App() {
                   onSpeak={(text, langCode, id) => player.speak(text, { ...ttsOpts(langCode), id })}
                   city={store.city}
                   lang={store.lang.code}
-                />
-              </motion.div>
-            )}
-          </AnimatePresence>
-
-          {/* Chat */}
-          <AnimatePresence>
-            {store.phase === 'result' && store.anaData && (
-              <motion.div key="chat" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
-                <ChatCard
-                  history={store.history}
-                  loading={chatLoading}
-                  onSend={handleChatSend}
-                  onListen={(text) => triggerTTS(text)}
+                  chat={store.phase === 'result' && (
+                    <ChatCard
+                      history={store.history}
+                      loading={chatLoading}
+                      starters={store.anaData.follow_ups}
+                      lang={store.lang.code}
+                      onSend={handleChatSend}
+                      onListen={(text) => triggerTTS(text)}
+                    />
+                  )}
                 />
               </motion.div>
             )}
@@ -422,38 +416,12 @@ export default function App() {
           {/* Idle: history + how it works */}
           {(idle || store.phase === 'loaded') && !store.anaData && (
             <>
+              {idle && <InstallCard variant="banner" />}
               {store.scanLog.length > 0 && <div className="hide-short"><ScanHistory log={store.scanLog} onClear={store.clearLog} /></div>}
               <HowItWorks />
             </>
           )}
 
-          {/* PWA install banner */}
-          <AnimatePresence>
-            {installPrompt && (
-              <motion.div
-                initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
-                className="card"
-                style={{ display: 'flex', alignItems: 'center', gap: 10, borderRadius: 16, padding: '10px 14px' }}
-              >
-                <span style={{ fontSize: 20 }}>📲</span>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--tx)' }}>Install Which Bin?</div>
-                  <div style={{ fontSize: 11.5, color: 'var(--tx3)' }}>Add to your home screen for instant access</div>
-                </div>
-                <button
-                  onClick={async () => {
-                    installPrompt.prompt()
-                    const { outcome } = await installPrompt.userChoice
-                    if (outcome === 'accepted') setInstallPrompt(null)
-                  }}
-                  className="btn btn-primary" style={{ flex: 'none', minHeight: 36, padding: '0 14px', fontSize: 13, borderRadius: 10 }}
-                >
-                  Install
-                </button>
-                <button onClick={() => setInstallPrompt(null)} aria-label="Dismiss" style={{ color: 'var(--tx3)', fontSize: 20, lineHeight: 1, width: 32, height: 32 }}>×</button>
-              </motion.div>
-            )}
-          </AnimatePresence>
           <Footer />
         </section>
       </main>

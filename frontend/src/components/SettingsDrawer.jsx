@@ -1,9 +1,10 @@
 import React, { useState } from 'react'
 import { player } from '../speech.js'
 import { motion, AnimatePresence } from 'framer-motion'
-import { X, Volume2, Play, Square, BarChart2, Zap, MessageCircle, MapPin, Gauge, Search, Server } from 'lucide-react'
+import { X, Volume2, Play, Square, MapPin, Gauge, Search } from 'lucide-react'
 import { VOICES, LANGUAGES, VOICE_PREVIEWS, TTS_SPEEDS, CITIES } from '../constants.js'
-import QuotaCard from './QuotaCard.jsx'
+import LimitsPanel from './LimitsPanel.jsx'
+import InstallCard from './InstallCard.jsx'
 
 // ── Single voice card ──────────────────────────────────────────────────────
 function VoiceCard({ v, active, onSelect, onPreview, playingId }) {
@@ -163,8 +164,8 @@ export default function SettingsDrawer({
               <div style={{ display: 'flex', gap: 5, background: 'var(--s2)', borderRadius: 10, padding: 4, marginBottom: 2 }}>
                 <button style={tabStyle('voice')} onClick={() => setTab('voice')}>🎙 Voice</button>
                 <button style={tabStyle('city')}  onClick={() => setTab('city')}>🏙 City</button>
-                <button style={tabStyle('usage')} onClick={() => setTab('usage')}>📊 Usage</button>
-                <button style={tabStyle('api')}   onClick={() => setTab('api')}>🔌 API</button>
+                <button style={tabStyle('limits')} onClick={() => setTab('limits')}>📊 Limits</button>
+                <button style={tabStyle('app')}    onClick={() => setTab('app')}>📲 App</button>
               </div>
             </div>
 
@@ -290,36 +291,26 @@ export default function SettingsDrawer({
                 </>
               )}
 
-              {/* ── USAGE TAB ─────────────────────────────────── */}
-              {tab === 'usage' && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                  {[
-                    { icon: <Zap size={15} />,           label: 'Vision calls (Groq)',     value: usage.classifyCalls,              color: '#4f8ef7' },
-                    { icon: <MessageCircle size={15} />, label: 'Chat / Analyse calls',     value: usage.chatCalls,                  color: '#d97706' },
-                    { icon: <Volume2 size={15} />,       label: 'TTS calls (Sarvam)',       value: usage.ttsCalls,                   color: '#22c55e' },
-                    { icon: <BarChart2 size={15} />,     label: 'Total chars synthesised',  value: usage.totalChars.toLocaleString(), color: '#8b5cf6' },
-                  ].map((row, i) => (
-                    <div key={i} style={{
-                      display: 'flex', alignItems: 'center', gap: 12,
-                      background: 'var(--s2)', border: '1px solid var(--ln)', borderRadius: 14, padding: '12px 14px',
-                    }}>
-                      <div style={{ width: 34, height: 34, borderRadius: 10, background: `${row.color}22`, border: `1px solid ${row.color}44`, display: 'grid', placeItems: 'center', flexShrink: 0, color: row.color }}>
-                        {row.icon}
-                      </div>
-                      <div style={{ flex: 1 }}>
-                        <div style={{ fontSize: 12, color: 'var(--tx3)' }}>{row.label}</div>
-                        <div style={{ fontSize: 20, fontFamily: 'var(--fh)', fontWeight: 700, color: 'var(--tx)', lineHeight: 1.2 }}>{row.value}</div>
-                      </div>
-                    </div>
-                  ))}
-                  <p style={{ fontSize: 11, color: 'var(--tx3)', textAlign: 'center', marginTop: 4 }}>
-                    Session stats only — resets on page refresh.
-                  </p>
+              {/* ── LIMITS TAB ─────────────────────────────────── */}
+              {tab === 'limits' && <LimitsPanel usage={usage} />}
+
+              {/* ── APP TAB ────────────────────────────────────── */}
+              {tab === 'app' && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 12, paddingBottom: 8 }}>
+                  <InstallCard variant="card" />
+                  <div className="card" style={{ padding: '14px 16px' }}>
+                    <div style={{ fontFamily: 'var(--fh)', fontWeight: 700, fontSize: 15, marginBottom: 10 }}>How to use it</div>
+                    <ol className="howto">
+                      <li><b>One item per photo</b>, close up and in good light.</li>
+                      <li>Tap <b>Identify &amp; analyse</b> — you’ll hear the bin straight away, then the steps.</li>
+                      <li>Not sure? Pick the right item from the suggestions, or <b>ask a follow-up</b>.</li>
+                      <li>Change the <b>language</b> at the top — the result and voice switch too.</li>
+                      <li>Read <b>How it’s recycled in Tamil Nadu</b> to see where it goes and who handles it.</li>
+                      <li>Your photo is shrunk and sent only to identify the item; your scan history stays on this device.</li>
+                    </ol>
+                  </div>
                 </div>
               )}
-
-              {/* ── API TAB ───────────────────────────────────── */}
-              {tab === 'api' && <QuotaCard />}
 
             </div>
           </motion.div>
