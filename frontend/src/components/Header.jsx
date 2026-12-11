@@ -1,9 +1,9 @@
 import React from 'react'
-import { Settings, ChevronDown, Globe } from 'lucide-react'
-import { LANGUAGES } from '../constants.js'
+import { Settings } from 'lucide-react'
+import LanguagePicker from './LanguagePicker.jsx'
 import Logo from './Logo.jsx'
 
-export default function Header({ lang, onLangChange, onSettingsOpen, acColor }) {
+export default function Header({ lang, onLangChange, onSettingsOpen }) {
   return (
     <header style={{
       display: 'flex', alignItems: 'center', justifyContent: 'space-between',
@@ -26,26 +26,7 @@ export default function Header({ lang, onLangChange, onSettingsOpen, acColor }) 
 
       {/* Controls */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 'none' }}>
-        {/* Language */}
-        <label className="lang-pill" style={{
-          position: 'relative', display: 'flex', alignItems: 'center', gap: 5,
-          background: 'var(--s2)', border: '1.5px solid var(--ln2)',
-          borderRadius: 999, padding: '0 12px 0 14px', height: 40, cursor: 'pointer',
-        }}>
-          <Globe size={12} color="var(--tx3)" className="lang-globe" />
-          <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--tx2)' }}>
-            {LANGUAGES.find(l => l.code === lang.code)?.short || 'EN'}
-          </span>
-          <ChevronDown size={11} color="var(--tx3)" />
-          <select
-            value={lang.code}
-            onChange={e => onLangChange(LANGUAGES.find(l => l.code === e.target.value))}
-            aria-label="Language"
-            style={{ position: 'absolute', inset: 0, opacity: 0, width: '100%', cursor: 'pointer', fontSize: 16 }}
-          >
-            {LANGUAGES.map(l => <option key={l.code} value={l.code}>{l.label}</option>)}
-          </select>
-        </label>
+        <LanguagePicker lang={lang} onChange={onLangChange} />
 
         {/* Settings */}
         <button

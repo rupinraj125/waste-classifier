@@ -1,9 +1,9 @@
 import React from 'react'
-import { Camera, Upload, ScanSearch, RotateCcw } from 'lucide-react'
+import { Camera, Upload, ScanSearch, RotateCcw, Volume2, Square } from 'lucide-react'
 import Dots from './Dots.jsx'
 
 // Mobile: pinned to the bottom (thumb zone). Desktop (≥960px): inline under the photo.
-export default function BottomBar({ phase, notWaste, onTakePhoto, onUpload, onAnalyse, onReset }) {
+export default function BottomBar({ phase, notWaste, onTakePhoto, onUpload, onAnalyse, onReset, speaking, canListen, onListen, onStop }) {
   // After a "not waste" photo (face, pet, screenshot…) go straight back to picking a new one
   const isIdle    = phase === 'idle' || (phase === 'result' && notWaste)
   const isLoading = phase === 'classifying' || phase === 'analysing'
@@ -31,9 +31,19 @@ export default function BottomBar({ phase, notWaste, onTakePhoto, onUpload, onAn
       )}
 
       {isResult && (
-        <button onClick={onReset} className="btn btn-primary">
-          <Camera size={18} /> Scan another item
-        </button>
+        <>
+          {canListen && (
+            <button onClick={speaking ? onStop : onListen}
+              className={`btn btn-ghost bar-listen${speaking ? ' is-on' : ''}`}
+              aria-label={speaking ? 'Stop reading' : 'Read steps aloud'}>
+              {speaking ? <Square size={17} /> : <Volume2 size={18} />}
+              <span className="bar-listen-label">{speaking ? 'Stop' : 'Listen'}</span>
+            </button>
+          )}
+          <button onClick={onReset} className="btn btn-primary">
+            <Camera size={18} /> Scan another
+          </button>
+        </>
       )}
 
       {!isIdle && !isResult && (

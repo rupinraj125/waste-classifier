@@ -91,7 +91,7 @@ export default function CameraZone({ img64, clsData, phase, onFile, onPick }) {
 
       {/* Loaded — photo with result strip BELOW (no clipping, natural height) */}
       {img64 && (
-        <div {...dropProps} className="photo-frame" style={{
+        <div {...dropProps} className={`photo-frame${hasResult ? ' is-result' : ''}`} style={{
           margin: '4px 16px 0',
           borderRadius: 26,
           boxShadow: binInfo ? `0 12px 40px ${binInfo.glow}` : '0 12px 40px rgba(0,0,0,.35)',
@@ -104,10 +104,12 @@ export default function CameraZone({ img64, clsData, phase, onFile, onPick }) {
         }}>
           {/* Photo — fixed 16:11 so it doesn't eat all screen */}
           <div className="photo" style={{ position: 'relative', overflow: 'hidden', background: '#000' }}>
+            {/* Blurred copy fills the empty space instead of black bars */}
+            <img src={img64} alt="" aria-hidden="true" className="photo-blur" />
             <img
               src={img64}
               alt="Uploaded item"
-              style={{ width: '100%', height: '100%', objectFit: 'contain', background: '#000' }}
+              style={{ position: 'relative', width: '100%', height: '100%', objectFit: 'contain' }}
             />
 
             {/* Classifying spinner */}
@@ -149,13 +151,14 @@ export default function CameraZone({ img64, clsData, phase, onFile, onPick }) {
                 initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ type: 'spring', damping: 22, stiffness: 280, delay: .05 }}
+                className="result-strip"
                 style={{
                   background: `linear-gradient(135deg, ${binInfo.color}f0, ${binInfo.color}b0)`,
                   padding: '14px 16px 14px',
                   display: 'flex', alignItems: 'flex-start', gap: 14,
                 }}
               >
-                <motion.div
+                <motion.div className="result-emoji"
                   initial={{ scale: 0.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
                   transition={{ delay: .15, type: 'spring', damping: 14 }}
                   style={{ fontSize: 44, lineHeight: 1, flexShrink: 0, filter: 'drop-shadow(0 3px 10px rgba(0,0,0,.35))' }}
@@ -164,7 +167,7 @@ export default function CameraZone({ img64, clsData, phase, onFile, onPick }) {
                 </motion.div>
 
                 <div style={{ flex: 1, minWidth: 0, color: '#fff' }}>
-                  <div style={{
+                  <div className="result-name" style={{
                     fontFamily: 'var(--fh)', fontWeight: 800, fontSize: 21,
                     letterSpacing: '-.025em', textTransform: 'capitalize',
                     textShadow: '0 1px 10px rgba(0,0,0,.3)',

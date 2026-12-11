@@ -210,11 +210,134 @@ select { appearance: none; -webkit-appearance: none; }
   }
 }
 .wordmark { font-size: clamp(15px, 4.7vw, 19px); }
-@media (max-width: 400px) {
-  .lang-globe { display: none; }
-  .lang-pill  { padding: 0 10px !important; }
+
+/* ── Language picker ─────────────────────────────────────────── */
+.lang-trigger {
+  height: 40px; display: inline-flex; align-items: center; gap: 7px;
+  padding: 0 12px 0 12px; border-radius: 999px;
+  background: var(--s2); border: 1.5px solid var(--ln2); color: var(--tx2);
+  font-size: 13px; font-weight: 700; letter-spacing: .02em;
+  transition: border-color .2s, background .2s;
 }
+.lang-trigger:hover, .lang-trigger.open { border-color: rgba(79,142,247,.55); background: var(--s3); color: var(--tx); }
+.lang-trigger-icon { color: #7aadff; flex: none; }
+.lang-trigger-chev { color: var(--tx3); transition: transform .2s; flex: none; }
+.lang-trigger.open .lang-trigger-chev { transform: rotate(180deg); }
+.lang-trigger-native { display: none; font-weight: 600; letter-spacing: 0; }
+@media (min-width: 600px) {
+  .lang-trigger-short  { display: none; }
+  .lang-trigger-native { display: inline; }
+  .lang-trigger { padding: 0 14px; }
+}
+@media (max-width: 400px) {
+  .lang-trigger { gap: 5px; padding: 0 10px; }
+  .lang-trigger-icon { display: none; }
+}
+
+.lang-pop {
+  position: absolute; right: 0; top: calc(100% + 10px); z-index: 60;
+  width: 360px; padding: 14px;
+  background: rgba(17,19,30,.97); border: 1px solid var(--ln2); border-radius: 20px;
+  box-shadow: 0 24px 60px rgba(0,0,0,.55), 0 0 0 1px rgba(79,142,247,.06);
+  backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+  transform-origin: top right;
+}
+.lang-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin: 2px 2px 12px; }
+.lang-title { font-family: var(--fh); font-weight: 800; font-size: 17px; color: var(--tx); letter-spacing: -.01em; }
+.lang-sub { font-size: 12px; color: var(--tx3); margin-top: 3px; }
+.lang-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.lang-tile {
+  position: relative; text-align: left;
+  display: flex; flex-direction: column; gap: 2px;
+  padding: 10px 12px; border-radius: 14px; min-height: 58px;
+  background: var(--s2); border: 1.5px solid var(--ln);
+  transition: border-color .15s, background .15s, transform .12s;
+}
+.lang-tile:hover { border-color: var(--ln2); background: var(--s3); }
+.lang-tile:active { transform: scale(.97); }
+.lang-tile:focus-visible { outline: 2px solid var(--acl); outline-offset: 2px; }
+.lang-tile.on {
+  border-color: transparent;
+  background:
+    linear-gradient(var(--s3), var(--s3)) padding-box,
+    linear-gradient(135deg, #4f8ef7, #16c47f) border-box;
+}
+.lang-tile-native { font-size: 17px; font-weight: 700; color: var(--tx); line-height: 1.3; }
+.lang-tile-name { font-size: 11.5px; color: var(--tx3); font-weight: 500; }
+.lang-tile-check {
+  position: absolute; top: 8px; right: 8px; width: 20px; height: 20px; border-radius: 50%;
+  display: grid; place-items: center; color: #fff;
+  background: linear-gradient(135deg, #4f8ef7, #16c47f);
+}
+
+.sheet-backdrop { position: fixed; inset: 0; z-index: 90; background: rgba(4,5,10,.62); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+.lang-sheet {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 91;
+  max-height: 86dvh; overflow-y: auto; overscroll-behavior: contain;
+  padding: 8px 16px calc(18px + env(safe-area-inset-bottom));
+  background: #11131e; border-top: 1px solid var(--ln2);
+  border-radius: 24px 24px 0 0; box-shadow: 0 -20px 60px rgba(0,0,0,.5);
+}
+.sheet-handle { width: 40px; height: 4px; border-radius: 4px; background: var(--ln2); margin: 4px auto 14px; }
+.btn-icon-sm { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; color: var(--tx2); background: var(--s2); border: 1px solid var(--ln2); flex: none; }
+.lang-sheet .lang-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.lang-sheet .lang-tile { min-height: 62px; padding: 10px; }
+.lang-sheet .lang-tile-native { font-size: 16px; }
+@media (max-width: 340px) { .lang-sheet .lang-grid { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 330px) {
   .app > header { padding-left: 10px !important; padding-right: 10px !important; }
   .wordmark { font-size: 14px; }
 }
+
+/* ── Result screen ───────────────────────────────────────────── */
+.photo-blur {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+  filter: blur(22px) brightness(.5) saturate(1.2); transform: scale(1.2); pointer-events: none;
+}
+.ana-grid, .ana-side { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+
+/* Phones: once the answer is in, the photo becomes a thumbnail beside the
+   item name, so the steps start right away (no scrolling past a big photo) */
+@media (max-width: 959px) {
+  .app-main.has-result .photo-frame.is-result { flex-direction: row !important; border-radius: 20px !important; }
+  .app-main.has-result .photo-frame.is-result .photo { width: 31%; max-width: 128px; height: auto; min-height: 96px; flex: none; }
+  .photo-frame.is-result .result-strip { flex: 1; align-items: center !important; padding: 12px 14px !important; gap: 10px !important; }
+  .photo-frame.is-result .result-emoji { display: none; }
+  .photo-frame.is-result .result-name { font-size: 18px !important; line-height: 1.15; }
+}
+.bar-listen { flex: none; padding: 0 16px; }
+.bar-listen.is-on { color: #fca5a5; border-color: rgba(239,68,68,.35); background: rgba(239,68,68,.08); }
+@media (max-width: 359px) { .bar-listen-label { display: none; } }
+@media (min-width: 960px) { .bar-listen { display: none; } }
+
+/* PC: wide screens get a two-column result — steps left, "what happens next" right */
+@media (min-width: 1280px) {
+  .app { max-width: 1380px; }
+  .app-main { grid-template-columns: minmax(0, 420px) minmax(0, 1fr); }
+  .ana-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: start; gap: 14px; }
+  .ana-main { position: sticky; top: 0; }
+}
+
+/* Tamil Nadu recycling journey */
+.journey { padding: 14px 14px 12px; display: flex; flex-direction: column; gap: 12px; }
+.journey-head { display: flex; align-items: center; gap: 9px; }
+.journey-pin { width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; flex: none;
+  color: var(--jc); background: color-mix(in srgb, var(--jc) 14%, transparent); border: 1px solid color-mix(in srgb, var(--jc) 35%, transparent); }
+.journey-title { flex: 1; font-size: 14px; font-weight: 700; color: var(--tx); line-height: 1.35; margin: 0; }
+.journey-listen { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; flex: none;
+  color: var(--tx2); background: var(--s3); border: 1px solid var(--ln2); }
+.journey-listen:hover { color: var(--tx); border-color: var(--jc); }
+.journey-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.journey-step { position: relative; display: flex; gap: 11px; padding-bottom: 12px; }
+.journey-step:last-child { padding-bottom: 0; }
+.journey-step:not(:last-child)::before {   /* connecting line */
+  content: ''; position: absolute; left: 15px; top: 32px; bottom: 2px; width: 2px; border-radius: 2px;
+  background: linear-gradient(var(--jc), transparent); opacity: .45;
+}
+.journey-dot { width: 32px; height: 32px; border-radius: 50%; flex: none; display: grid; place-items: center; font-size: 15px;
+  background: var(--s3); border: 1.5px solid color-mix(in srgb, var(--jc) 45%, var(--ln2)); }
+.journey-step-title { font-size: 13px; font-weight: 700; color: var(--tx); margin: 5px 0 2px; }
+.journey-step-text { font-size: 12.8px; color: var(--tx2); line-height: 1.55; }
+.journey-fact { font-size: 12.5px; line-height: 1.55; color: var(--tx2); padding: 10px 12px; border-radius: 12px;
+  background: color-mix(in srgb, var(--jc) 8%, var(--s2)); border: 1px dashed color-mix(in srgb, var(--jc) 35%, transparent); }
+.journey-fact-label { display: block; font-size: 10px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--jc); margin-bottom: 3px; }

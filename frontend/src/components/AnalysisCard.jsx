@@ -5,6 +5,7 @@ import { BIN_INFO, PROV_LABEL } from '../constants.js'
 import RecyclabilityScore from './RecyclabilityScore.jsx'
 import DidYouKnow         from './DidYouKnow.jsx'
 import CityCard           from './CityCard.jsx'
+import RecycleJourney     from './RecycleJourney.jsx'
 
 function CompositionBar({ label, value, color }) {
   return (
@@ -45,7 +46,7 @@ function getComposition(category) {
 
 const haptic = (pattern) => { try { navigator.vibrate?.(pattern) } catch {} }
 
-export default function AnalysisCard({ ana, cls, speaking, onReadAloud, onStop, city }) {
+export default function AnalysisCard({ ana, cls, speaking, speakingId, onReadAloud, onStop, onSpeak, city, lang }) {
   if (!ana || !cls) return null
 
   const binInfo     = BIN_INFO[cls.bin?.type] || BIN_INFO.landfill
@@ -73,11 +74,9 @@ export default function AnalysisCard({ ana, cls, speaking, onReadAloud, onStop, 
   const item = { hidden: { opacity: 0, y: 10 }, show: { opacity: 1, y: 0 } }
 
   return (
-    <motion.div variants={container} initial="hidden" animate="show"
-      style={{ display: 'flex', flexDirection: 'column', gap: 10 }}
-    >
-      {/* ── Main card ─────────────────────────────────────── */}
-      <motion.div variants={item}
+    <motion.div variants={container} initial="hidden" animate="show" className="ana-grid">
+      {/* ── Main card: verdict + steps ───────────────────────── */}
+      <motion.div variants={item} className="ana-main"
         style={{ background: 'var(--s1)', border: '1px solid var(--ln)', borderRadius: 20, overflow: 'hidden' }}
       >
         {/* Provider row */}
@@ -143,14 +142,8 @@ export default function AnalysisCard({ ana, cls, speaking, onReadAloud, onStop, 
           </div>
         )}
 
-        {/* Waste composition */}
-        <div style={{ padding: '14px 14px 0' }}>
-          <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.08em', color: 'var(--tx3)', marginBottom: 10 }}>Waste Composition</div>
-          {composition.map((c, i) => <CompositionBar key={i} label={c.label} value={c.value} color={c.color} />)}
-        </div>
-
-        {/* Read aloud button */}
-        <div style={{ padding: '12px 14px 14px', display: 'flex', gap: 8 }}>
+        {/* Read aloud button (phones: it lives in the bottom bar instead) */}
+        <div className="desktop-only" style={{ padding: '14px 14px 14px', display: 'flex', gap: 8 }}>
           {!speaking ? (
             <button
               onClick={() => { haptic(10); onReadAloud() }}
@@ -177,11 +170,27 @@ export default function AnalysisCard({ ana, cls, speaking, onReadAloud, onStop, 
             </button>
           )}
         </div>
+        <div className="mobile-only" style={{ height: 14 }} />
       </motion.div>
+
+      {/* ── Side: what happens next + facts ──────────────────── */}
+      <div className="ana-side">
+      {isWaste && (
+        <motion.div variants={item}>
+          <RecycleJourney binType={cls.bin?.type} category={category} lang={lang} acColor={binInfo.color}
+            speakingId={speakingId} onListen={onSpeak} onStop={onStop} />
+        </motion.div>
+      )}
 
       {/* ── Recyclability score ─────────────────────────────── */}
       <motion.div variants={item}>
         <RecyclabilityScore category={category} acColor={binInfo.color} />
+      </motion.div>
+
+      {/* ── Waste composition ───────────────────────────────── */}
+      <motion.div variants={item} className="card" style={{ padding: '14px 14px 8px' }}>
+        <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.08em', color: 'var(--tx3)', marginBottom: 10 }}>What it’s made of</div>
+        {composition.map((c, i) => <CompositionBar key={i} label={c.label} value={c.value} color={c.color} />)}
       </motion.div>
 
       {/* ── City collection info ─────────────────────────────── */}
@@ -195,6 +204,7 @@ export default function AnalysisCard({ ana, cls, speaking, onReadAloud, onStop, 
       <motion.div variants={item}>
         <DidYouKnow category={category} acColor={binInfo.color} />
       </motion.div>
+      </div>
     </motion.div>
   )
 }

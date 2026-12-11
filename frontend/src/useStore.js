@@ -76,8 +76,9 @@ export function useStore() {
   const [settingsOpen, setSettingsOpen] = useState(false)
 
   // TTS — state mirrors the shared player (see speech.js)
-  const [speaking, setSpeaking] = useState(player.state.speaking)
-  useEffect(() => player.subscribe(s => setSpeaking(s.speaking)), [])
+  const [speaking, setSpeaking]     = useState(player.state.speaking)
+  const [speakingId, setSpeakingId] = useState(player.state.id)
+  useEffect(() => player.subscribe(s => { setSpeaking(s.speaking); setSpeakingId(s.id) }), [])
 
   useEffect(() => {
     if (!img64) return saveSession(null)
@@ -175,7 +176,7 @@ export function useStore() {
     ttsSpeed, setSpeed,
     city, setCity,
     settingsOpen, setSettingsOpen,
-    speaking,
+    speaking, speakingId,
     usage, bumpUsage,
     scanLog, addScan, clearLog,
     points, streak,

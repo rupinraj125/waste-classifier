@@ -321,6 +321,7 @@ export default function App() {
   const barProps = {
     phase: store.phase, notWaste: store.clsData?.is_waste === false, onTakePhoto: openCamera, onUpload: openUpload,
     onAnalyse: handleAnalyse, onReset: store.reset,
+    speaking: store.speaking, canListen: !!store.anaData, onListen: handleReadAloud, onStop: store.stopSpeaking,
   }
   const inputProps = {
     type: 'file', accept: 'image/*', style: { display: 'none' },
@@ -393,9 +394,12 @@ export default function App() {
                   ana={store.anaData}
                   cls={store.clsData}
                   speaking={store.speaking}
+                  speakingId={store.speakingId}
                   onReadAloud={handleReadAloud}
                   onStop={store.stopSpeaking}
+                  onSpeak={(text, langCode, id) => player.speak(text, { ...ttsOpts(langCode), id })}
                   city={store.city}
+                  lang={store.lang.code}
                 />
               </motion.div>
             )}

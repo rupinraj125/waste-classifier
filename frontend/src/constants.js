@@ -49,17 +49,17 @@ export const VOICES = [
 ]
 
 export const LANGUAGES = [
-  { code: 'en-IN', label: 'English',    short: 'EN' },
-  { code: 'hi-IN', label: 'हिन्दी',     short: 'HI' },
-  { code: 'ta-IN', label: 'தமிழ்',      short: 'TA' },
-  { code: 'te-IN', label: 'తెలుగు',     short: 'TE' },
-  { code: 'kn-IN', label: 'ಕನ್ನಡ',      short: 'KN' },
-  { code: 'ml-IN', label: 'മലയാളം',     short: 'ML' },
-  { code: 'mr-IN', label: 'मराठी',      short: 'MR' },
-  { code: 'gu-IN', label: 'ગુજરાતી',    short: 'GU' },
-  { code: 'bn-IN', label: 'বাংলা',      short: 'BN' },
-  { code: 'pa-IN', label: 'ਪੰਜਾਬੀ',     short: 'PA' },
-  { code: 'od-IN', label: 'ଓଡ଼ିଆ',      short: 'OD' },
+  { code: 'en-IN', label: 'English',    name: 'English',   short: 'EN' },
+  { code: 'hi-IN', label: 'हिन्दी',     name: 'Hindi',     short: 'HI' },
+  { code: 'ta-IN', label: 'தமிழ்',      name: 'Tamil',     short: 'TA' },
+  { code: 'te-IN', label: 'తెలుగు',     name: 'Telugu',    short: 'TE' },
+  { code: 'kn-IN', label: 'ಕನ್ನಡ',      name: 'Kannada',   short: 'KN' },
+  { code: 'ml-IN', label: 'മലയാളം',     name: 'Malayalam', short: 'ML' },
+  { code: 'mr-IN', label: 'मराठी',      name: 'Marathi',   short: 'MR' },
+  { code: 'gu-IN', label: 'ગુજરાતી',    name: 'Gujarati',  short: 'GU' },
+  { code: 'bn-IN', label: 'বাংলা',      name: 'Bengali',   short: 'BN' },
+  { code: 'pa-IN', label: 'ਪੰਜਾਬੀ',     name: 'Punjabi',   short: 'PA' },
+  { code: 'od-IN', label: 'ଓଡ଼ିଆ',      name: 'Odia',      short: 'OD' },
 ]
 
 // Voice preview phrases — unique per language, native script, 6-10 words
